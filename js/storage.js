@@ -13,7 +13,7 @@
       records: { highestScore: 0, fastestSolve: null, fewestRounds: null, fastWinStreak: 0, longestFastWinStreak: 0, levelsCompleted: 0, totalCoinsEarned: 0 },
       owned: { tables: ['emerald'], backs: ['solisolve'] },
       selected: { table: 'emerald', back: 'solisolve' },
-      settings: { testMode: false },
+      settings: { testMode: false, deckRight: true },
     };
   }
 

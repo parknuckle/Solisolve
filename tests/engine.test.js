@@ -80,4 +80,10 @@ t('reveal shows every occurrence', () => {
   const st = { revealed: [], eliminated: [] }; const r = P.applyLetter(st, 'BREEZY DAY', 'E');
   assert.strictEqual(r.count, 2); assert.strictEqual(P.hiddenTileCount('BREEZY DAY', st.revealed), 7);
 });
+t('easySeed always returns a deal the greedy player wins', () => {
+  for (let i = 0; i < 25; i++) { const seed = S.easySeed(i * 99991 + 3, { draw: 1 }); assert.ok(S.greedyWins(seed, { draw: 1 })); }
+});
+t('starter levels use easy deals, later tiers do not', () => {
+  for (let lv = 1; lv <= 5; lv++) assert.ok(C.tierFor(lv).easyDeals); assert.ok(!C.tierFor(6).easyDeals);
+});
 console.log(`\n${n} tests passed`);

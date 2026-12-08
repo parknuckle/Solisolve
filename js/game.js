@@ -104,8 +104,10 @@
   }
   function freshDeal() {
     const tier = C.tierFor(session.level);
-    const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-    session.sol = S.newGame(seed, { draw: tier.draw, redeals: tier.redeals });
+    let seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+    const opts = { draw: tier.draw, redeals: tier.redeals };
+    if (tier.easyDeals) seed = S.easySeed(seed, opts);
+    session.sol = S.newGame(seed, opts);
     session.dealSeed = seed; session.roundSeconds = 0; session.dealWon = false;
     Object.values(cardEls).forEach(el => el.remove()); cardEls = {};
     $('#dealWon').hidden = true;
@@ -127,7 +129,9 @@
     const cw = Math.floor(Math.min(byW, byH, 118));
     const ch = Math.round(cw * 1.4);
     const x0 = Math.round((W - (7 * cw + 6 * gap)) / 2);
-    L = { W, H, pad, gap, cw, ch, compact: cw < 66, colX: i => x0 + i * (cw + gap), topY: pad, tabY: pad + ch + Math.max(10, gap * 2), bottom: H - pad };
+    const right = profile.settings.deckRight;
+    L = { W, H, pad, gap, cw, ch, compact: cw < 66, colX: i => x0 + i * (cw + gap), topY: pad, tabY: pad + ch + Math.max(10, gap * 2), bottom: H - pad,
+      stockCol: right ? 6 : 0, wasteCol: right ? 5 : 1, fCol: i => (right ? i : 3 + i), wasteDir: right ? -1 : 1 };
     board.style.setProperty('--cw', cw + 'px'); board.style.setProperty('--ch', ch + 'px');
     board.classList.toggle('compact', L.compact);
     return true;
@@ -140,20 +144,20 @@
     let slots = board.querySelector('.slots');
     if (!slots) { slots = document.createElement('div'); slots.className = 'slots'; board.prepend(slots); }
     const stockMark = g.stock.length ? '' : (g.waste.length && S.canRedeal(g) ? '↻' : '');
-    let sh = `<div class="slot stock" data-slot="stock" style="transform:translate(${L.colX(0)}px,${L.topY}px)">${stockMark}</div>`;
-    for (let i = 0; i < 4; i++) sh += `<div class="slot" data-slot="f${i}" style="transform:translate(${L.colX(3 + i)}px,${L.topY}px)">A</div>`;
+    let sh = `<div class="slot stock" data-slot="stock" style="transform:translate(${L.colX(L.stockCol)}px,${L.topY}px)">${stockMark}</div>`;
+    for (let i = 0; i < 4; i++) sh += `<div class="slot" data-slot="f${i}" style="transform:translate(${L.colX(L.fCol(i))}px,${L.topY}px)">A</div>`;
     for (let c = 0; c < 7; c++) sh += `<div class="slot" data-slot="t${c}" style="transform:translate(${L.colX(c)}px,${L.tabY}px)">K</div>`;
     slots.innerHTML = sh;
 
     locById = {}; posById = {};
     const place = [];
-    g.stock.forEach((c, i) => place.push([c, L.colX(0), L.topY, 10 + i, { type: 'stock' }]));
+    g.stock.forEach((c, i) => place.push([c, L.colX(L.stockCol), L.topY, 10 + i, { type: 'stock' }]));
     const wv = g.draw === 3 ? 3 : 1;
     g.waste.forEach((c, i) => {
       const k = Math.max(0, i - (g.waste.length - wv));
-      place.push([c, L.colX(1) + (wv > 1 ? k * L.cw * 0.22 : 0), L.topY, 100 + i, { type: 'waste', top: i === g.waste.length - 1 }]);
+      place.push([c, L.colX(L.wasteCol) + (wv > 1 ? L.wasteDir * k * L.cw * 0.22 : 0), L.topY, 100 + i, { type: 'waste', top: i === g.waste.length - 1 }]);
     });
-    g.foundations.forEach((f, fi) => f.forEach((c, i) => place.push([c, L.colX(3 + fi), L.topY, 200 + i, { type: 'foundation', idx: fi, top: i === f.length - 1 }])));
+    g.foundations.forEach((f, fi) => f.forEach((c, i) => place.push([c, L.colX(L.fCol(fi)), L.topY, 200 + i, { type: 'foundation', idx: fi, top: i === f.length - 1 }])));
     g.tableau.forEach((col, ci) => {
       let d = L.ch * (L.compact ? 0.12 : 0.13), u = L.ch * (L.compact ? 0.31 : 0.27);
       const nd = col.slice(0, -1).filter(c => !c.up).length, nu = Math.max(0, col.length - 1 - nd);
@@ -170,7 +174,7 @@
       if (!el) {
         el = Cards.makeCardEl(card); cardEls[card.id] = el;
         el.classList.toggle('up', card.up);
-        if (dealAnim) { el.style.transition = 'none'; el.style.transform = `translate(${L.colX(0)}px,${L.topY}px)`; fresh.push([el, t, loc.type === 'tableau']); }
+        if (dealAnim) { el.style.transition = 'none'; el.style.transform = `translate(${L.colX(L.stockCol)}px,${L.topY}px)`; fresh.push([el, t, loc.type === 'tableau']); }
         board.appendChild(el);
       }
       el.classList.toggle('up', card.up);
@@ -239,7 +243,7 @@
     const g = session.sol, p = posById[d.ids[0]];
     const cx = p.x + d.dx + L.cw / 2, cy = p.y + d.dy + L.ch / 2;
     const cands = [];
-    if (cy < L.tabY + L.ch * 0.3 && d.ids.length === 1) for (let i = 0; i < 4; i++) cands.push({ dst: { type: 'foundation', idx: i }, dist: Math.abs(cx - (L.colX(3 + i) + L.cw / 2)) });
+    if (cy < L.tabY + L.ch * 0.3 && d.ids.length === 1) for (let i = 0; i < 4; i++) cands.push({ dst: { type: 'foundation', idx: i }, dist: Math.abs(cx - (L.colX(L.fCol(i)) + L.cw / 2)) });
     if (cy > L.topY + L.ch * 0.6) for (let c = 0; c < 7; c++) cands.push({ dst: { type: 'tableau', col: c }, dist: Math.abs(cx - (L.colX(c) + L.cw / 2)) });
     cands.sort((a, b) => a.dist - b.dist);
     for (const c of cands) {
@@ -629,6 +633,7 @@
     const inGame = !!session && $('#game').classList.contains('active');
     const box = openModal(`<h2>Settings</h2>
       ${inGame ? `<div class="setting-row"><span>Give up this deal and deal a new one<br><small style="opacity:.75">Counts as a played deal</small></span><button class="btn btn-purple" data-x="newdeal">New Deal</button></div>` : ''}
+      <div class="setting-row"><span>Deck on the right<br><small style="opacity:.75">Stock and waste on the right, foundations on the left</small></span><button class="switch${profile.settings.deckRight ? ' on' : ''}" data-x="deckside" aria-label="Deck on the right"></button></div>
       <div class="setting-row"><span>Test mode<br><small style="opacity:.75">Adds an instant-win button so you can try the letter rewards quickly</small></span><button class="switch${profile.settings.testMode ? ' on' : ''}" data-x="test" aria-label="Test mode"></button></div>
       ${inGame && profile.settings.testMode ? `<div class="setting-row"><span>Win this deal instantly (test)</span><button class="btn btn-green" data-x="win">Instant Win</button></div>` : ''}
       <div class="setting-row"><span>How to play</span><button class="btn btn-purple" data-x="howto">Open</button></div>
@@ -638,6 +643,7 @@
     on('close', closeModal);
     on('menu', () => { closeModal(); show('menu'); });
     on('howto', openHowTo);
+    on('deckside', () => { profile.settings.deckRight = !profile.settings.deckRight; Store.save(profile); if (measure()) render(); openSettings(); });
     on('test', () => { profile.settings.testMode = !profile.settings.testMode; Store.save(profile); openSettings(); });
     on('win', () => { closeModal(); toSol(); stopAuto(); S.forceWin(session.sol); session.roundSeconds = Math.min(session.roundSeconds, 60); render(); save(); onDealWon(); });
     on('newdeal', () => confirmBox('Deal a new game?', 'This deal will count as played.', 'New Deal', () => { toSol(); nextDeal(); }));

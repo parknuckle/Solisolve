@@ -224,3 +224,29 @@
   root.Solitaire = API;
   if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* ---- Deal difficulty: a simple greedy player. If it can win a deal without
+   any clever play, the deal is "easy" and suits the starter levels. ---- */
+(function (root) {
+  const S = root.Solitaire;
+  function greedyWins(seed, opts) {
+    const g = S.newGame(seed, opts);
+    let sinceProgress = 0;
+    for (let step = 0; step < 3000; step++) {
+      if (S.isWon(g)) return true;
+      const m = S.findMoves(g).find(x => x.score >= 50);
+      if (m) { S.move(g, m.src, m.dst); sinceProgress = 0; continue; }
+      if (sinceProgress > g.stock.length + g.waste.length + 1) return false;
+      if (!S.drawStock(g)) return false;
+      sinceProgress++;
+    }
+    return false;
+  }
+  /** Find a seed whose deal the greedy player can win. Falls back to any deal after maxTries. */
+  function easySeed(startSeed, opts, maxTries) {
+    let s = startSeed >>> 0;
+    for (let i = 0; i < (maxTries || 400); i++, s = (s + 0x9E3779B9) >>> 0) if (greedyWins(s, opts)) return s;
+    return startSeed >>> 0;
+  }
+  S.greedyWins = greedyWins; S.easySeed = easySeed;
+})(typeof window !== 'undefined' ? window : globalThis);

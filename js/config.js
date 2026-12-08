@@ -5,11 +5,12 @@
 
     // Difficulty tiers by level (designed for; MVP ships levels 1–5 on tier 1).
     tiers: [
-      { from: 1,  to: 5,        draw: 1, redeals: Infinity, choices: 3 },
-      { from: 6,  to: 10,       draw: 1, redeals: 3,        choices: 3 },
-      { from: 11, to: 20,       draw: 3, redeals: Infinity, choices: 3 },
-      { from: 21, to: 30,       draw: 3, redeals: 3,        choices: 2 },
-      { from: 31, to: Infinity, draw: 3, redeals: 1,        choices: 2 },
+      // easyDeals: only deal games a simple no-tricks player can win (starter levels)
+      { from: 1,  to: 5,        draw: 1, redeals: Infinity, choices: 3, easyDeals: true },
+      { from: 6,  to: 10,       draw: 1, redeals: 3,        choices: 3, easyDeals: false },
+      { from: 11, to: 20,       draw: 3, redeals: Infinity, choices: 3, easyDeals: false },
+      { from: 21, to: 30,       draw: 3, redeals: 3,        choices: 2, easyDeals: false },
+      { from: 31, to: Infinity, draw: 3, redeals: 1,        choices: 2, easyDeals: false },
     ],
 
     // Win a deal faster than this (seconds) to earn a Joker token. Owner will tune.

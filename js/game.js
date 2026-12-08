@@ -315,7 +315,7 @@
     if (session.jokers > 0) choices.push({ joker: true });
     const nGood = choices.filter(c => c.inPhrase).length, nBad = choices.filter(c => c.letter && !c.inPhrase).length;
     const rule = nGood && nBad ? `${nGood === 1 ? 'One card holds a letter' : `${nGood === 2 ? 'Two' : nGood} cards hold letters`} in the phrase, ${nBad === 1 ? 'one does not' : nBad + ' do not'}.` : 'Every card here holds a letter in the phrase.';
-    const box = openModal(`<h2>Choose a Card</h2><p>${rule}${session.jokers > 0 ? ' <b>The Joker</b> lets you pick any letter in the phrase.' : ''}</p>
+    const box = openModal(`<h2>Choose a Card</h2><p>${rule}${session.jokers > 0 ? ' <b>The Joker</b> always reveals a letter in the phrase.' : ''}</p>
       <div class="reward-stage" id="stage"></div><p class="msg" id="rmsg">&nbsp;</p><div class="actions" id="racts"></div>`, { kind: 'reward', wide: true });
     const stage = box.querySelector('#stage');
     const els = choices.map((ch, i) => {
@@ -344,9 +344,12 @@
     els.forEach(e => { if (e !== el) e.classList.add('dim'); });
     const lv = levelCfg(), msg = $('#rmsg');
     if (choice.joker) {
-      session.jokers--; save(); syncHUD();
-      msg.textContent = 'The Joker! Pick any letter from the phrase.';
-      setTimeout(() => openLetterPicker('joker', () => rewardDone()), 1100);
+      session.jokers = Math.max(0, session.jokers - 1);
+      const jr = useJoker();
+      setTimeout(() => {
+        msg.innerHTML = jr ? `The Joker reveals <b>${jr.letter}</b> — it appears ${jr.count === 1 ? 'once' : jr.count + ' times'}!` : 'Every letter is already showing — go solve it!';
+        rewardActions();
+      }, 650);
       return;
     }
     const res = P.applyLetter(session.phrase, lv.phrase, choice.letter);
@@ -363,26 +366,39 @@
     acts.querySelector('[data-x=board]').onclick = () => { closeModal(); showDealWon(); toBoard(); };
     acts.querySelector('[data-x=deal]').onclick = () => { closeModal(); nextDeal(); };
   }
-  function rewardDone() {
-    const box = openModal(`<h2>Letter Revealed</h2><p class="msg" id="rmsg">${esc(lastPickMsg)}</p><div class="actions" id="racts"></div>`, { kind: 'reward' });
-    rewardActions();
+  /** Joker effect: reveal one random correct, unrevealed, non-eliminated letter. No choice, no list. */
+  function useJoker() {
+    const lv = levelCfg(), ph = session.phrase;
+    const seed = (session.dealSeed ^ Math.imul(session.rewardSeq + 7, 0x85EBCA6B) ^ Math.floor(Math.random() * 1e9)) >>> 0;
+    const letter = P.jokerLetter(lv.phrase, ph.revealed, ph.eliminated, seed);
+    if (!letter) { save(); syncHUD(); return null; }
+    const res = P.applyLetter(ph, lv.phrase, letter);
+    session.pendingAnim = letter; save(); syncHUD();
+    return { letter, count: res.count };
   }
-  let lastPickMsg = '';
+  /** Phrase Board "Use Joker" button: spends a held Joker. Never spends one if nothing is left to reveal. */
+  function useHeldJoker() {
+    if (!session || session.jokers <= 0) return;
+    if (P.isFullyRevealed(levelCfg().phrase, session.phrase.revealed)) return toast('Every letter is already showing — solve it!');
+    session.jokers--;
+    const jr = useJoker();
+    toast(`The Joker reveals ${jr.letter}!`);
+    toBoard();
+  }
 
-  /** Letter picker for Joker tokens and "choose a letter" purchases. Only offers unrevealed phrase letters. */
+  /** Letter picker for the "Choose a Letter" shop purchase. Only offers unrevealed phrase letters. */
   function openLetterPicker(mode, after) {
     const lv = levelCfg(), letters = P.unrevealed(lv.phrase, session.phrase.revealed);
     if (!letters.length) { toast('Every letter is already revealed.'); return; }
-    const title = mode === 'joker' ? 'Joker — Choose a Letter' : 'Choose a Letter';
+    const title = 'Choose a Letter';
     const box = openModal(`<h2>${title}</h2><p>These letters are hidden in the phrase. Pick one to reveal every copy of it.</p>
       <div class="letter-picker">${letters.map(l => `<button data-l="${l}">${l}</button>`).join('')}</div>
-      ${mode === 'buy' ? `<div class="actions"><button class="btn btn-purple" data-x="cancel">Cancel</button></div>` : ''}`, { kind: mode === 'joker' ? 'reward' : 'picker' });
+      <div class="actions"><button class="btn btn-purple" data-x="cancel">Cancel</button></div>`, { kind: 'picker' });
     box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
       const l = b.dataset.l;
       if (mode === 'buy') { if (!spend(C.prices.chooseLetter)) return; session.letterBought = true; session.helpUsed = true; }
-      if (mode === 'jokerToken') { session.jokers--; }
-      const res = P.applyLetter(session.phrase, lv.phrase, l);
-      session.pendingAnim = l; lastPickMsg = `${l} appears ${res.count === 1 ? 'once' : res.count + ' times'} in the phrase!`;
+      P.applyLetter(session.phrase, lv.phrase, l);
+      session.pendingAnim = l;
       save(); syncHUD(); closeModal();
       if (after) after(); else toBoard();
     });
@@ -410,7 +426,7 @@
     $('#winsUsed').textContent = session.wins;
     $('#jokerCount').textContent = session.jokers;
     const jb = $('#useJokerBtn'); jb.disabled = session.jokers <= 0;
-    jb.innerHTML = `Use Joker${session.jokers > 1 ? ' ×' + session.jokers : ''}<small>(Choose a Letter)</small>`;
+    jb.innerHTML = `Use Joker${session.jokers > 1 ? ' ×' + session.jokers : ''}<small>(Reveals a Letter)</small>`;
     const rec = profile.levels[lv.n];
     $('#pbStars').textContent = rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : '☆☆☆';
     const ph = session.phrase;
@@ -656,7 +672,7 @@
       <li><b>Play Klondike Solitaire.</b> Build the four foundations up by suit from Ace to King. In the columns, stack cards down in alternating colours. Only Kings go in empty columns.</li>
       <li><b>Tap</b> a card to send it to the best spot, or <b>drag</b> it where you want. Tap the stock to draw.</li>
       <li><b>Win a deal → choose a card.</b> Three face-down cards appear: two hold letters in the hidden phrase, one doesn't. Pick one to reveal its letter.</li>
-      <li><b>Win fast</b> (under ${Math.round(C.jokerThreshold(1) / 60)} minutes) to earn a <b>Joker</b>. The Joker lets you choose any letter that's in the phrase.</li>
+      <li><b>Win fast</b> (under ${Math.round(C.jokerThreshold(1) / 60)} minutes) to earn a <b>Joker</b>. The Joker always reveals a letter that's in the phrase, picked at random.</li>
       <li>Swipe over to the <b>Phrase Board</b> any time. Your cards stay exactly where you left them.</li>
       <li><b>Solve the phrase</b> whenever you think you know it. Fewer deals, more hidden tiles and faster solves mean more stars, coins and points.</li>
       <li>Spend coins in the <b>Shop</b> on letters, clues, hints and new tables and card backs.</li></ol>
@@ -685,7 +701,7 @@
       menu: () => show('menu'),
       howto: openHowTo, shop: () => openShop(), scores: openScores, settings: openSettings,
       toboard: toBoard, tosol: toSol, solve: openSolve, hint: doHint, undo: doUndo,
-      usejoker: () => { if (session && session.jokers > 0) openLetterPicker('jokerToken'); },
+      usejoker: useHeldJoker,
       claim: openReward, nextdeal: nextDeal,
     }[a] || (() => {}))();
   });

@@ -86,4 +86,25 @@ t('easySeed always returns a deal the greedy player wins', () => {
 t('starter levels use easy deals, later tiers do not', () => {
   for (let lv = 1; lv <= 5; lv++) assert.ok(C.tierFor(lv).easyDeals); assert.ok(!C.tierFor(6).easyDeals);
 });
+t('[brief 1] Joker reveals a valid random phrase letter, every occurrence', () => {
+  const seen = new Set();
+  for (let seed = 0; seed < 200; seed++) {
+    const st = { revealed: [], eliminated: [] }; const l = P.jokerLetter('BREEZY DAY', st.revealed, st.eliminated, seed);
+    assert.ok(P.lettersIn('BREEZY DAY').includes(l)); seen.add(l);
+    const r = P.applyLetter(st, 'BREEZY DAY', l); assert.ok(r.inPhrase);
+    assert.strictEqual(r.count, 'BREEZY DAY'.split('').filter(c => c === l).length);
+  }
+  assert.ok(seen.size >= 5, 'random across letters, got ' + [...seen]);
+});
+t('[brief 2] Joker never reveals eliminated or already revealed letters; null when none left', () => {
+  for (const lv of C.levels) for (let seed = 0; seed < 50; seed++) {
+    const st = { revealed: [], eliminated: ['Q', 'X', 'J'] };
+    let l, guard = 0;
+    while ((l = P.jokerLetter(lv.phrase, st.revealed, st.eliminated, seed * 13 + guard)) && guard++ < 30) {
+      assert.ok(!st.revealed.includes(l) && !st.eliminated.includes(l) && P.lettersIn(lv.phrase).includes(l));
+      P.applyLetter(st, lv.phrase, l);
+    }
+    assert.strictEqual(l, null); assert.ok(P.isFullyRevealed(lv.phrase, st.revealed));
+  }
+});
 console.log(`\n${n} tests passed`);

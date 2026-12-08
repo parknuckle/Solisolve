@@ -57,11 +57,21 @@
     return { inPhrase: n > 0, count: n };
   }
 
+  /**
+   * Joker: pick ONE random letter that is in the phrase, not yet revealed and not eliminated.
+   * The player never sees the candidates. Returns null when nothing is left to reveal.
+   */
+  function jokerLetter(phrase, revealed, eliminated, seed) {
+    const pool = unrevealed(phrase, revealed).filter(l => !(eliminated || []).includes(l));
+    if (!pool.length) return null;
+    return pool[Math.floor(rng(seed)() * pool.length)];
+  }
+
   const isCorrect = (guess, phrase) => normalize(guess) === normalize(phrase);
   const isFullyRevealed = (phrase, revealed) => unrevealed(phrase, revealed).length === 0;
   const hiddenTileCount = (phrase, revealed) => normalize(phrase).replace(/ /g, '').split('').filter(c => !revealed.includes(c)).length;
 
-  const API = { ALPHABET, normalize, lettersIn, unrevealed, wrongPool, generateChoices, applyLetter, isCorrect, isFullyRevealed, hiddenTileCount };
+  const API = { ALPHABET, normalize, lettersIn, unrevealed, wrongPool, generateChoices, applyLetter, jokerLetter, isCorrect, isFullyRevealed, hiddenTileCount };
   root.Phrase = API;
   if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

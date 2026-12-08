@@ -4,6 +4,8 @@ global.window = undefined;
 const C = require('../js/config.js');
 const S = require('../js/solitaire.js');
 const P = require('../js/phrase.js');
+global.SS_CONFIG = C; global.localStorage = { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; } };
+const Store = require('../js/storage.js');
 let n = 0; const t = (name, f) => { f(); n++; console.log('ok -', name); };
 
 t('deal has 52 unique cards, 28 in tableau, 24 in stock', () => {
@@ -115,5 +117,48 @@ t('[brief 4] beginner-protection fan holds only correct letters; normal fans kee
     assert.strictEqual(norm.filter(c => c.inPhrase).length, 2); assert.strictEqual(norm.filter(c => !c.inPhrase).length, 1);
   }
   assert.deepStrictEqual(C.beginnerProtection.levels, [1]);
+});
+t('[brief 5] Draw 1 draws one card at a time and recycles the whole waste', () => {
+  const g = S.newGame(11, { draw: 1 });
+  assert.ok(S.drawStock(g)); assert.strictEqual(g.waste.length, 1); assert.strictEqual(g.stock.length, 23);
+  const order = g.stock.slice().reverse().map(c => c.id);
+  while (g.stock.length) S.drawStock(g);
+  assert.ok(S.drawStock(g)); assert.strictEqual(g.stock.length, 24); assert.strictEqual(g.waste.length, 0);
+  S.drawStock(g); S.drawStock(g); assert.strictEqual(g.waste[1].id, order[0], 'recycled stock keeps the original order');
+});
+t('[brief 6] Draw 3: three at a time, only the top waste card playable, partial last draw, recycle keeps order', () => {
+  const g = S.newGame(12, { draw: 3 });
+  const firstPass = [];
+  while (g.stock.length) { S.drawStock(g); firstPass.push(g.waste[g.waste.length - 1].id); }
+  assert.strictEqual(g.waste.length, 24); assert.strictEqual(firstPass.length, 8);
+  // only the top waste card can be picked
+  assert.deepStrictEqual(S.pickCards(g, { type: 'waste' }).map(c => c.id), [g.waste[23].id]);
+  assert.ok(S.drawStock(g)); assert.strictEqual(g.stock.length, 24);
+  const second = []; while (g.stock.length) { S.drawStock(g); second.push(g.waste[g.waste.length - 1].id); }
+  assert.deepStrictEqual(second, firstPass, 'same 3-card sequence after recycling');
+  const h = S.newGame(13, { draw: 3 }); for (let i = 0; i < 7; i++) S.drawStock(h);
+  assert.strictEqual(h.stock.length, 3); S.drawStock(h); assert.strictEqual(h.stock.length, 0);
+  const m = S.newGame(15, { draw: 3 }); m.stock = m.stock.slice(0, 2); S.drawStock(m); assert.strictEqual(m.waste.length, 2, 'partial final draw');
+  const lim = S.newGame(16, { draw: 3, redeals: 1 }); while (lim.stock.length) S.drawStock(lim); assert.ok(S.drawStock(lim));
+  while (lim.stock.length) S.drawStock(lim); assert.ok(!S.drawStock(lim), 'redeal limit respected in Draw 3');
+});
+t('Draw 3 easy deals for starter levels', () => { const s = S.easySeed(77, { draw: 3 }); assert.ok(S.greedyWins(s, { draw: 3 })); });
+t('levels never force a draw style', () => { C.tiers.forEach(tr => assert.strictEqual(tr.draw, undefined)); });
+t('[brief 8] v1 save migrates: progress, coins, scores kept and filed as Draw 1', () => {
+  const v1 = { version: 1, coins: 1234, unlocked: 3, levels: { 1: { bestScore: 2500, stars: 3, fastestSeconds: 400, fewestRounds: 2, completions: 1 }, 2: { bestScore: 1800, stars: 2, fastestSeconds: 900, fewestRounds: 4, completions: 1 } },
+    records: { highestScore: 2500, fastestSolve: 400, fewestRounds: 2, fastWinStreak: 1, longestFastWinStreak: 2, levelsCompleted: 2, totalCoinsEarned: 999 },
+    owned: { tables: ['emerald', 'royal'], backs: ['solisolve'] }, selected: { table: 'royal', back: 'solisolve' }, settings: { testMode: true, deckRight: false } };
+  localStorage.setItem('solisolve.profile.v1', JSON.stringify(v1));
+  const p = Store.load();
+  assert.strictEqual(p.coins, 1234); assert.strictEqual(p.unlocked, 3); assert.strictEqual(p.selected.table, 'royal'); assert.strictEqual(p.settings.deckRight, false);
+  assert.strictEqual(p.settings.draw, 1, 'existing players default to Draw 1');
+  assert.deepStrictEqual(p.byMode.draw1.levels, v1.levels); assert.deepStrictEqual(p.byMode.draw3.levels, {});
+  assert.strictEqual(p.byMode.draw1.records.highestScore, 2500); assert.strictEqual(p.byMode.draw3.records.highestScore, 0);
+  assert.strictEqual(p.records.totalCoinsEarned, 999); assert.deepStrictEqual(p.legacyV1.levels, v1.levels);
+  Store.save(p); const again = Store.load(); assert.deepStrictEqual(again.byMode, p.byMode, 'migration is stable on reload');
+});
+t('[brief 7] draw preference is saved and reloaded', () => {
+  localStorage.removeItem('solisolve.profile.v1'); const p = Store.load(); p.settings.draw = 3; Store.save(p);
+  assert.strictEqual(Store.load().settings.draw, 3);
 });
 console.log(`\n${n} tests passed`);

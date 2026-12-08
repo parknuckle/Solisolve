@@ -17,6 +17,11 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const roundsUsed = () => session.dealsPlayed + (session.sol.moves > 0 && !session.dealWon ? 1 : 0);
   const save = () => { Store.save(profile); Store.saveSession(session); };
+  const modeOf = d => (d === 3 ? 'draw3' : 'draw1');
+  const prefMode = () => modeOf(profile.settings.draw);
+  // A level is recorded as Draw 3 only if every deal in it was Draw 3; any Draw 1 deal files it under Draw 1.
+  const sessionMode = () => modeOf((session.modesUsed || [session.sol.draw]).includes(1) ? 1 : 3);
+  const levelRec = (lv, mode) => profile.byMode[mode || prefMode()].levels[lv.n];
 
   function toast(msg, ms) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('show');
@@ -75,9 +80,10 @@
   }
   function renderLevels() {
     updateCoins();
+    $('#levelsMode').textContent = `Showing your Draw ${profile.settings.draw} records · change in Settings`;
     const grid = $('#levelGrid');
     grid.innerHTML = C.levels.map(lv => {
-      const rec = profile.levels[lv.n], locked = lv.n > profile.unlocked;
+      const rec = levelRec(lv), locked = lv.n > profile.unlocked;
       const stars = rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : '☆☆☆';
       return `<button class="level-card${locked ? ' locked' : ''}" data-level="${lv.n}" ${locked ? 'disabled' : ''}>
         <span class="ln">${locked ? '🔒&#xFE0E;' : lv.n}</span><span class="lc">${lv.category}</span><span class="le">${lv.environment}</span>
@@ -105,9 +111,11 @@
   function freshDeal() {
     const tier = C.tierFor(session.level);
     let seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-    const opts = { draw: tier.draw, redeals: tier.redeals };
+    const draw = profile.settings.draw === 3 ? 3 : 1;
+    const opts = { draw, redeals: tier.redeals };
     if (tier.easyDeals) seed = S.easySeed(seed, opts);
     session.sol = S.newGame(seed, opts);
+    session.modesUsed = Array.from(new Set([...(session.modesUsed || []), draw]));
     session.dealSeed = seed; session.roundSeconds = 0; session.dealWon = false;
     Object.values(cardEls).forEach(el => el.remove()); cardEls = {};
     $('#dealWon').hidden = true;
@@ -156,7 +164,10 @@
     const wv = g.draw === 3 ? 3 : 1;
     g.waste.forEach((c, i) => {
       const k = Math.max(0, i - (g.waste.length - wv));
-      place.push([c, L.colX(L.wasteCol) + (wv > 1 ? L.wasteDir * k * L.cw * 0.22 : 0), L.topY, 100 + i, { type: 'waste', top: i === g.waste.length - 1 }]);
+      // Fan always opens left-to-right so the ranks of the cards underneath stay readable;
+      // with the deck on the right, the fan ends at the waste column instead of starting there.
+      const vis = Math.min(g.waste.length, wv), slot = L.wasteDir < 0 ? k - (vis - 1) : k;
+      place.push([c, L.colX(L.wasteCol) + (wv > 1 ? slot * L.cw * 0.24 : 0), L.topY, 100 + i, { type: 'waste', top: i === g.waste.length - 1 }]);
     });
     g.foundations.forEach((f, fi) => f.forEach((c, i) => place.push([c, L.colX(L.fCol(fi)), L.topY, 200 + i, { type: 'foundation', idx: fi, top: i === f.length - 1 }])));
     g.tableau.forEach((col, ci) => {
@@ -285,7 +296,7 @@
     session.dealWon = true; session.dealsPlayed++; session.wins++; session.pendingRewards++;
     addCoins(C.coins.winSolitaire);
     const fast = session.roundSeconds <= C.jokerThreshold(lv.n);
-    const r = profile.records;
+    const r = profile.byMode[modeOf(session.sol.draw)].records;
     if (fast) {
       session.pendingJoker = true; r.fastWinStreak++;
       r.longestFastWinStreak = Math.max(r.longestFastWinStreak, r.fastWinStreak);
@@ -421,6 +432,7 @@
     if (!session) return;
     const lv = levelCfg();
     $$('[data-level-label]').forEach(e => (e.textContent = 'Level ' + lv.n));
+    $$('[data-draw]').forEach(e => (e.textContent = 'Draw ' + session.sol.draw));
     $$('[data-category]').forEach(e => (e.textContent = lv.category.toUpperCase()));
     $$('[data-env]').forEach(e => (e.textContent = lv.environment));
     $('#timer').textContent = fmt(session.roundSeconds);
@@ -430,7 +442,7 @@
     $('#jokerCount').textContent = session.jokers;
     const jb = $('#useJokerBtn'); jb.disabled = session.jokers <= 0;
     jb.innerHTML = `Use Joker${session.jokers > 1 ? ' ×' + session.jokers : ''}<small>(Reveals a Letter)</small>`;
-    const rec = profile.levels[lv.n];
+    const rec = levelRec(lv, sessionMode());
     $('#pbStars').textContent = rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : '☆☆☆';
     const ph = session.phrase;
     $('#revealedList').textContent = ph.revealed.slice().sort().join(' ') || '—';
@@ -513,17 +525,18 @@
     const score = scoreRows.reduce((a, r) => a + r[1], 0);
 
     addCoins(coins);
-    const prev = profile.levels[lv.n];
-    profile.levels[lv.n] = {
+    const mode = sessionMode(), md = profile.byMode[mode];
+    const prev = md.levels[lv.n];
+    md.levels[lv.n] = {
       bestScore: Math.max(score, prev ? prev.bestScore : 0), stars: Math.max(stars, prev ? prev.stars : 0),
       fastestSeconds: Math.min(session.levelSeconds, prev ? prev.fastestSeconds : Infinity), fewestRounds: Math.min(rounds, prev ? prev.fewestRounds : Infinity),
       completions: (prev ? prev.completions : 0) + 1,
     };
-    const r = profile.records;
+    const r = md.records;
     r.highestScore = Math.max(r.highestScore, score);
     r.fastestSolve = r.fastestSolve == null ? session.levelSeconds : Math.min(r.fastestSolve, session.levelSeconds);
     r.fewestRounds = r.fewestRounds == null ? rounds : Math.min(r.fewestRounds, rounds);
-    r.levelsCompleted = Object.keys(profile.levels).length;
+    r.levelsCompleted = Object.keys(md.levels).length;
     profile.unlocked = Math.max(profile.unlocked, lv.n + 1);
     const time = session.levelSeconds, n = lv.n;
     session = null; Store.saveSession(null); Store.save(profile);
@@ -534,7 +547,7 @@
     const box = openModal(`<h2>Level ${n} Complete!</h2>
       <div class="stars-big">${[0, 1, 2].map(i => `<span class="${i < stars ? '' : 'off'}">★</span>`).join('')}</div>
       <p style="font-family:var(--display);font-size:22px;letter-spacing:.12em;color:var(--gold-300)">${lv.phrase}</p>
-      <p>Solved in ${fmt(time)} using ${rounds} deal${rounds === 1 ? '' : 's'}.</p>
+      <p>Solved in ${fmt(time)} using ${rounds} deal${rounds === 1 ? '' : 's'} · ${mode === 'draw3' ? 'Draw 3' : 'Draw 1'} record</p>
       <table class="breakdown">${scoreRows.filter(x => x[1]).map(x => `<tr><td>${x[0]}</td><td>${x[1].toLocaleString()}</td></tr>`).join('')}
         <tr><td><b>Score</b></td><td><b>${score.toLocaleString()}</b></td></tr></table>
       <table class="breakdown">${coinRows.map(x => `<tr><td>${x[0]}</td><td>+${x[1]} coins</td></tr>`).join('')}</table>
@@ -652,6 +665,8 @@
     const inGame = !!session && $('#game').classList.contains('active');
     const box = openModal(`<h2>Settings</h2>
       ${inGame ? `<div class="setting-row"><span>Give up this deal and deal a new one<br><small style="opacity:.75">Counts as a played deal</small></span><button class="btn btn-purple" data-x="newdeal">New Deal</button></div>` : ''}
+      <div class="setting-row"><span>Draw style<br><small style="opacity:.75">${session && session.sol.draw !== profile.settings.draw ? `Your current deal stays Draw ${session.sol.draw}; the change starts next deal` : 'Changes start with your next deal'}</small></span>
+        <span class="seg"><button class="${profile.settings.draw === 1 ? 'on' : ''}" data-x="draw1">Draw 1</button><button class="${profile.settings.draw === 3 ? 'on' : ''}" data-x="draw3">Draw 3</button></span></div>
       <div class="setting-row"><span>Deck on the right<br><small style="opacity:.75">Stock and waste on the right, foundations on the left</small></span><button class="switch${profile.settings.deckRight ? ' on' : ''}" data-x="deckside" aria-label="Deck on the right"></button></div>
       <div class="setting-row"><span>Test mode<br><small style="opacity:.75">Adds an instant-win button so you can try the letter rewards quickly</small></span><button class="switch${profile.settings.testMode ? ' on' : ''}" data-x="test" aria-label="Test mode"></button></div>
       ${inGame && profile.settings.testMode ? `<div class="setting-row"><span>Win this deal instantly (test)</span><button class="btn btn-green" data-x="win">Instant Win</button></div>` : ''}
@@ -662,6 +677,13 @@
     on('close', closeModal);
     on('menu', () => { closeModal(); show('menu'); });
     on('howto', openHowTo);
+    const setDraw = d => {
+      if (profile.settings.draw === d) return;
+      profile.settings.draw = d; Store.save(profile);
+      if (session && session.sol.draw !== d) toast(`Draw ${d} starts with your next deal.`); else toast(`Draw ${d} selected.`);
+      openSettings(); syncHUD();
+    };
+    on('draw1', () => setDraw(1)); on('draw3', () => setDraw(3));
     on('deckside', () => { profile.settings.deckRight = !profile.settings.deckRight; Store.save(profile); if (measure()) render(); openSettings(); });
     on('test', () => { profile.settings.testMode = !profile.settings.testMode; Store.save(profile); openSettings(); });
     on('win', () => { closeModal(); toSol(); stopAuto(); S.forceWin(session.sol); session.roundSeconds = Math.min(session.roundSeconds, 60); render(); save(); onDealWon(); });
@@ -681,17 +703,22 @@
       <li>Spend coins in the <b>Shop</b> on letters, clues, hints and new tables and card backs.</li></ol>
       <div class="actions"><button class="btn btn-green" data-x="ok">Got it</button></div>`, { kind: 'info' }).querySelector('[data-x=ok]').onclick = closeModal;
   }
-  function openScores() {
-    const r = profile.records;
+  function openScores(mode) {
+    mode = mode || prefMode();
+    const r = profile.byMode[mode].records;
     const rec = (v, l) => `<div class="record"><b>${v}</b><span>${l}</span></div>`;
-    const rows = C.levels.map(lv => { const x = profile.levels[lv.n];
+    const rows = C.levels.map(lv => { const x = levelRec(lv, mode);
       return `<tr><td>${lv.n}</td><td>${lv.category}</td><td style="color:var(--gold-400)">${x ? '★'.repeat(x.stars) + '☆'.repeat(3 - x.stars) : '—'}</td><td>${x ? x.bestScore.toLocaleString() : '—'}</td><td>${x ? fmt(x.fastestSeconds) : '—'}</td><td>${x ? x.fewestRounds : '—'}</td></tr>`; }).join('');
-    openModal(`<h2>High Scores</h2><div class="records">
+    const box = openModal(`<h2>High Scores</h2>
+      <div class="tabs">${[['draw1', 'Draw 1'], ['draw3', 'Draw 3']].map(([k, n]) => `<button class="tab${k === mode ? ' on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>
+      <div class="records">
       ${rec(r.highestScore.toLocaleString(), 'Highest level score')}${rec(r.fastestSolve == null ? '—' : fmt(r.fastestSolve), 'Fastest phrase solve')}
       ${rec(r.fewestRounds == null ? '—' : r.fewestRounds, 'Fewest deals used')}${rec(r.longestFastWinStreak, 'Longest fast-win streak')}
-      ${rec(r.levelsCompleted, 'Levels completed')}${rec(r.totalCoinsEarned.toLocaleString(), 'Total coins earned')}</div>
+      ${rec(r.levelsCompleted, 'Levels completed')}${rec(profile.records.totalCoinsEarned.toLocaleString(), 'Total coins earned (all modes)')}</div>
       <table class="scores-table"><tr><th>Lvl</th><th>Category</th><th>Stars</th><th>Best</th><th>Fastest</th><th>Deals</th></tr>${rows}</table>
-      <div class="actions"><button class="btn btn-green" data-x="ok">Close</button></div>`, { kind: 'scores', wide: true }).querySelector('[data-x=ok]').onclick = closeModal;
+      <div class="actions"><button class="btn btn-green" data-x="ok">Close</button></div>`, { kind: 'scores', wide: true });
+    box.querySelector('[data-x=ok]').onclick = closeModal;
+    box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => openScores(b.dataset.tab));
   }
 
   /* ---------------- action routing ---------------- */
@@ -702,7 +729,7 @@
       play: () => show('levels'),
       continue: () => { if (session) { track.classList.toggle('show-board', session.view === 'board'); show('game'); } },
       menu: () => show('menu'),
-      howto: openHowTo, shop: () => openShop(), scores: openScores, settings: openSettings,
+      howto: openHowTo, shop: () => openShop(), scores: () => openScores(), settings: openSettings,
       toboard: toBoard, tosol: toSol, solve: openSolve, hint: doHint, undo: doUndo,
       usejoker: useHeldJoker,
       claim: openReward, nextdeal: nextDeal,

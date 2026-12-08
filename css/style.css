@@ -74,6 +74,10 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 #levels { background: linear-gradient(180deg, var(--purple-700), var(--purple-900)); }
 .simple-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: max(12px, env(safe-area-inset-top)) 14px 12px; }
 .level-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; padding: 10px 16px 30px; max-width: 900px; width: 100%; margin: 0 auto; overflow: auto; }
+.levels-mode { margin: 0 0 4px; text-align: center; font-size: 13px; opacity: .8; }
+.seg { display: inline-flex; border: 2px solid var(--gold-600); border-radius: 999px; overflow: hidden; flex: none; }
+.seg button { padding: 7px 12px; font-family: var(--display); font-size: 13px; font-weight: 700; }
+.seg button.on { background: var(--gold-grad); color: var(--purple-900); }
 .level-card { padding: 16px 12px; border-radius: 18px; text-align: center; border: 2px solid var(--gold-500);
   background: radial-gradient(ellipse at 50% 0%, var(--emerald-600), var(--emerald-800)); box-shadow: 0 6px 16px rgba(0,0,0,.4); display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .level-card .ln { font-family: var(--display); font-size: 28px; color: var(--gold-300); }

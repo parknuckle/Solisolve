@@ -6,13 +6,16 @@
 
   let profile = Store.load();
   let session = Store.loadSession();
-  if (session && !C.levels[session.level - 1]) session = null;
+  if (session) {
+    const lv = C.levels.find(l => l.id === session.levelId);
+    if (lv) session.level = lv.n; else session = null;   // level removed or invalid: drop the stale game
+  }
   let cardEls = {}, locById = {}, posById = {};
   let L = null;               // current layout
   let drag = null, autoTimer = null, modalKind = null;
 
   /* ---------------- helpers ---------------- */
-  const levelCfg = () => C.levels[session.level - 1];
+  const levelCfg = () => C.levels.find(l => l.id === session.levelId);
   const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const roundsUsed = () => session.dealsPlayed + (session.sol.moves > 0 && !session.dealWon ? 1 : 0);
@@ -21,7 +24,7 @@
   const prefMode = () => modeOf(profile.settings.draw);
   // A level is recorded as Draw 3 only if every deal in it was Draw 3; any Draw 1 deal files it under Draw 1.
   const sessionMode = () => modeOf((session.modesUsed || [session.sol.draw]).includes(1) ? 1 : 3);
-  const levelRec = (lv, mode) => profile.byMode[mode || prefMode()].levels[lv.n];
+  const levelRec = (lv, mode) => profile.byMode[mode || prefMode()].levels[lv.id];
 
   function toast(msg, ms) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('show');
@@ -88,7 +91,7 @@
       return `<button class="level-card${locked ? ' locked' : ''}" data-level="${lv.n}" ${locked ? 'disabled' : ''}>
         <span class="ln">${locked ? '🔒&#xFE0E;' : lv.n}</span><span class="lc">${lv.category}</span><span class="le">${lv.environment}</span>
         <span class="ls">${stars}</span><span class="lb">${rec ? 'Best ' + rec.bestScore.toLocaleString() : (session && session.level === lv.n ? 'In progress' : '&nbsp;')}</span></button>`;
-    }).join('') + `<div class="level-card soon"><span class="ln">6+</span><span class="lc">More levels</span><span class="le">Coming soon</span></div>`;
+    }).join('') + `<div class="level-card soon"><span class="ln">${C.levels.length + 1}+</span><span class="lc">More levels</span><span class="le">Coming soon</span></div>`;
   }
   $('#levelGrid').addEventListener('click', e => {
     const b = e.target.closest('[data-level]'); if (!b || b.disabled) return;
@@ -100,7 +103,7 @@
 
   /* ---------------- level / deal lifecycle ---------------- */
   function startLevel(n) {
-    session = { level: n, phrase: { revealed: [], eliminated: [] }, dealsPlayed: 0, wins: 0, jokers: 0, pendingRewards: 0,
+    session = { level: n, levelId: C.levels[n - 1].id, phrase: { revealed: [], eliminated: [] }, dealsPlayed: 0, wins: 0, jokers: 0, pendingRewards: 0,
       levelSeconds: 0, roundSeconds: 0, dealWon: false, helpUsed: false, letterBought: false, clueBought: false, hintOk: false,
       wrongGuesses: 0, rewardSeq: 0, pendingAnim: null, view: 'sol' };
     freshDeal();
@@ -323,7 +326,7 @@
       return;
     }
     const seed = (session.dealSeed ^ Math.imul(session.rewardSeq + 1, 2654435761)) >>> 0;
-    const bp = C.beginnerProtection, protectedFan = bp.levels.includes(lv.n) && session.rewardSeq < bp.rewards;
+    const bp = C.beginnerProtection, protectedFan = bp.levelIds.includes(lv.id) && session.rewardSeq < bp.rewards;
     const choices = P.generateChoices(lv.phrase, ph.revealed, ph.eliminated, tier.choices, seed, { allCorrect: protectedFan });
     const joker = !!session.pendingJoker;
     if (joker) choices.push({ joker: true });   // 4th card, dealt face-up
@@ -526,8 +529,8 @@
 
     addCoins(coins);
     const mode = sessionMode(), md = profile.byMode[mode];
-    const prev = md.levels[lv.n];
-    md.levels[lv.n] = {
+    const prev = md.levels[lv.id];
+    md.levels[lv.id] = {
       bestScore: Math.max(score, prev ? prev.bestScore : 0), stars: Math.max(stars, prev ? prev.stars : 0),
       fastestSeconds: Math.min(session.levelSeconds, prev ? prev.fastestSeconds : Infinity), fewestRounds: Math.min(rounds, prev ? prev.fewestRounds : Infinity),
       completions: (prev ? prev.completions : 0) + 1,

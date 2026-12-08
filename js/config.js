@@ -15,7 +15,7 @@
     ],
 
     // Level 1 beginner protection: the first N reward fans of each Level 1 game hold only correct letters.
-    beginnerProtection: { levels: [1], rewards: 1 },
+    beginnerProtection: { levelIds: ['L001'], rewards: 1 },
 
     // Win a deal faster than this (seconds) to earn a Joker token. Owner will tune.
     jokerThresholdSeconds: { 1: 300, 2: 300, 3: 300, 4: 300, 5: 300, default: 240 },
@@ -48,13 +48,8 @@
       extraRedeal: 250,
     },
 
-    levels: [
-      { n: 1, environment: 'Lakeside', category: 'Nature',    phrase: 'BREEZY DAY',   par: 3, speedTarget: 1200, clue: 'Perfect weather for flying a kite.' },
-      { n: 2, environment: 'Forest',   category: 'Adventure', phrase: 'HIDDEN PATH',  par: 4, speedTarget: 1200, clue: 'A trail that not everyone can find.' },
-      { n: 3, environment: 'Beach',    category: 'Travel',    phrase: 'OCEAN VIEW',   par: 4, speedTarget: 1200, clue: 'What you hope to see from a seaside hotel window.' },
-      { n: 4, environment: 'Autumn',   category: 'Seasons',   phrase: 'HARVEST TIME', par: 4, speedTarget: 1200, clue: 'When the farmers bring the crops in.' },
-      { n: 5, environment: 'Winter',   category: 'Winter',    phrase: 'WINTER BREAK', par: 4, speedTarget: 1200, clue: 'Time off from school in the cold months.' },
-    ],
+    // Levels live in js/levels.js (data only) and are validated on load.
+    levels: [],
 
     shop: {
       tables: [

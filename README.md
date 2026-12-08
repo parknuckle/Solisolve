@@ -7,13 +7,15 @@ Plain HTML/CSS/JS — no build step, no dependencies. Works on GitHub Pages: jus
 ## Play locally
 Open `index.html` in a browser, or run `python3 -m http.server` in this folder and visit http://localhost:8000.
 
-## What's in this first build (levels 1–5)
+## What's in the game (levels 1–15)
 - Opening screen, level select, How to Play, Shop, High Scores, Settings
 - Klondike, Draw 1, unlimited redeals, undo, hints, auto-finish, win detection
 - Drag **or tap** cards (tap sends a card to its best spot). Mouse and touch.
 - Phrase Board on a second view with a horizontal slide; switching never resets anything
 - Reward fan after every win: 2 letters in the phrase + 1 that isn't; never repeats known letters
-- Joker earned by winning a deal under the speed threshold (5 min for now); choose any hidden letter
+- Fast win (under 5 min on levels 1–5) adds a face-up Joker as a 4th reward card; it reveals one random correct letter (no letter list)
+- Level 1 beginner protection: the first reward fan of each Level 1 game holds only correct letters
+- Draw 1 / Draw 3 setting (Settings), applied from the next deal; high scores kept separately per mode
 - Solve any time; stars, score, coins, efficiency/speed bonuses
 - Shop: random letter, choose letter, clue, hint, extra redeal; table backgrounds and card backs
 - Everything saved in localStorage; reset in Settings
@@ -22,7 +24,8 @@ Open `index.html` in a browser, or run `python3 -m http.server` in this folder a
 ## Where things live
 | File | Responsibility |
 |---|---|
-| `js/config.js` | **All tunable numbers**: coin values, prices, Joker speed thresholds, difficulty tiers, levels & phrases |
+| `js/config.js` | **All tunable numbers**: coin values, prices, Joker speed thresholds, difficulty tiers, beginner protection |
+| `js/levels.js` | **Level library (data only)**: id, category, phrase, environment, clue. Validated on load; invalid levels are skipped with a console warning |
 | `js/solitaire.js` | Klondike engine (pure logic) |
 | `js/phrase.js` | Phrase engine + letter-reward generator (pure, seeded, deterministic) |
 | `js/storage.js` | Local save data |
@@ -30,6 +33,12 @@ Open `index.html` in a browser, or run `python3 -m http.server` in this folder a
 | `js/game.js` | Screens, rendering, input, scoring, shop |
 | `assets/` | Approved card back and Joker art (cropped from the supplied concept) |
 | `tests/engine.test.js` | `node tests/engine.test.js` — engine and reward-rule tests |
+
+## Adding a level
+Add one line to `js/levels.js` with a new, never-reused `id`. Phrases are CAPITAL letters and single spaces. Run `node tests/engine.test.js`: it validates the whole library.
+
+## Saves
+Save format v3. Older saves upgrade automatically: scores made before Draw 3 existed are filed as Draw 1, and v1 data is kept as `legacyV1`.
 
 ## Open decisions for the owner
 - Undo is free for now (`prices.undo = 0`); the brief lists both an Undo button and a 50-coin Undo purchase.

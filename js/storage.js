@@ -9,10 +9,10 @@
 
   function defaults() {
     return {
-      version: 2,
+      version: 3,
       coins: C.startingCoins,
       unlocked: 1,
-      // Draw 1 and Draw 3 are recorded separately: levels[key] -> { bestScore, stars, fastestSeconds, fewestRounds, completions }
+      // Draw 1 and Draw 3 are recorded separately: levels[levelId] -> { bestScore, stars, fastestSeconds, fewestRounds, completions }
       byMode: { draw1: modeData(), draw3: modeData() },
       records: { totalCoinsEarned: 0 },
       owned: { tables: ['emerald'], backs: ['solisolve'] },
@@ -32,12 +32,23 @@
       delete p.levels;
       p.version = 2;
     }
+    if (p.version < 3) {
+      // v2 keyed level records by play number; v3 keys them by permanent level id.
+      for (const k of ['draw1', 'draw3']) {
+        const lv = (p.byMode && p.byMode[k] && p.byMode[k].levels) || {}, next = {};
+        Object.keys(lv).forEach(key => { next[LEGACY_IDS[key] || key] = lv[key]; });
+        if (p.byMode && p.byMode[k]) p.byMode[k].levels = next;
+      }
+      p.version = 3;
+    }
     const out = { ...d, ...p, records: { ...d.records, ...p.records }, owned: { ...d.owned, ...p.owned }, selected: { ...d.selected, ...p.selected }, settings: { ...d.settings, ...p.settings } };
     out.byMode = { draw1: { ...modeData(), ...(p.byMode && p.byMode.draw1) }, draw3: { ...modeData(), ...(p.byMode && p.byMode.draw3) } };
     for (const k of ['draw1', 'draw3']) out.byMode[k].records = { ...modeRecords(), ...out.byMode[k].records };
     if (out.settings.draw !== 3) out.settings.draw = 1;
     return out;
   }
+  // Saves made before levels had ids only ever contained these five levels.
+  const LEGACY_IDS = { 1: 'L001', 2: 'L002', 3: 'L003', 4: 'L004', 5: 'L005' };
   function pick(o, keys) { const r = {}; keys.forEach(k => { if (o[k] !== undefined) r[k] = o[k]; }); return r; }
 
   function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -62,7 +73,9 @@
   }
   function reviveSession(s) {
     if (!s) return null;
-    return JSON.parse(JSON.stringify(s), (k, v) => (v === '__inf' ? Infinity : v));
+    s = JSON.parse(JSON.stringify(s), (k, v) => (v === '__inf' ? Infinity : v));
+    if (!s.levelId && LEGACY_IDS[s.level]) s.levelId = LEGACY_IDS[s.level];   // in-progress game from before level ids
+    return s;
   }
 
   function reset() { safeDel(KEY); safeDel(SESSION_KEY); }

@@ -4,6 +4,7 @@ global.window = undefined;
 const C = require('../js/config.js');
 const S = require('../js/solitaire.js');
 const P = require('../js/phrase.js');
+const LV = require('../js/levels.js');   // fills C.levels from the validated library
 global.SS_CONFIG = C; global.localStorage = { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; } };
 const Store = require('../js/storage.js');
 let n = 0; const t = (name, f) => { f(); n++; console.log('ok -', name); };
@@ -116,7 +117,7 @@ t('[brief 4] beginner-protection fan holds only correct letters; normal fans kee
     const norm = P.generateChoices('BREEZY DAY', [], [], 3, seed);
     assert.strictEqual(norm.filter(c => c.inPhrase).length, 2); assert.strictEqual(norm.filter(c => !c.inPhrase).length, 1);
   }
-  assert.deepStrictEqual(C.beginnerProtection.levels, [1]);
+  assert.deepStrictEqual(C.beginnerProtection.levelIds, ['L001']);
 });
 t('[brief 5] Draw 1 draws one card at a time and recycles the whole waste', () => {
   const g = S.newGame(11, { draw: 1 });
@@ -152,7 +153,7 @@ t('[brief 8] v1 save migrates: progress, coins, scores kept and filed as Draw 1'
   const p = Store.load();
   assert.strictEqual(p.coins, 1234); assert.strictEqual(p.unlocked, 3); assert.strictEqual(p.selected.table, 'royal'); assert.strictEqual(p.settings.deckRight, false);
   assert.strictEqual(p.settings.draw, 1, 'existing players default to Draw 1');
-  assert.deepStrictEqual(p.byMode.draw1.levels, v1.levels); assert.deepStrictEqual(p.byMode.draw3.levels, {});
+  assert.deepStrictEqual(p.byMode.draw1.levels, { L001: v1.levels[1], L002: v1.levels[2] }); assert.deepStrictEqual(p.byMode.draw3.levels, {});
   assert.strictEqual(p.byMode.draw1.records.highestScore, 2500); assert.strictEqual(p.byMode.draw3.records.highestScore, 0);
   assert.strictEqual(p.records.totalCoinsEarned, 999); assert.deepStrictEqual(p.legacyV1.levels, v1.levels);
   Store.save(p); const again = Store.load(); assert.deepStrictEqual(again.byMode, p.byMode, 'migration is stable on reload');
@@ -160,5 +161,39 @@ t('[brief 8] v1 save migrates: progress, coins, scores kept and filed as Draw 1'
 t('[brief 7] draw preference is saved and reloaded', () => {
   localStorage.removeItem('solisolve.profile.v1'); const p = Store.load(); p.settings.draw = 3; Store.save(p);
   assert.strictEqual(Store.load().settings.draw, 3);
+});
+t('[brief 9] the original five levels are unchanged and playable, in order', () => {
+  const orig = [['L001', 'Nature', 'BREEZY DAY'], ['L002', 'Adventure', 'HIDDEN PATH'], ['L003', 'Travel', 'OCEAN VIEW'], ['L004', 'Seasons', 'HARVEST TIME'], ['L005', 'Winter', 'WINTER BREAK']];
+  orig.forEach(([id, cat, ph], i) => { const lv = C.levels[i]; assert.deepStrictEqual([lv.id, lv.category, lv.phrase, lv.n], [id, cat, ph, i + 1]); });
+  assert.strictEqual(C.levels[0].par, 3); assert.strictEqual(C.levels[1].par, 4);
+});
+t('library: 15 valid levels with unique ids, none skipped', () => {
+  const warns = []; const built = LV.build(LV.DATA, P, w => warns.push(w));
+  assert.strictEqual(built.length, 15); assert.deepStrictEqual(warns, []);
+  assert.strictEqual(new Set(built.map(l => l.id)).size, 15);
+  assert.deepStrictEqual(built.slice(5).map(l => l.phrase), ['HOT COCOA', 'SLEEPY KITTEN', 'MOVIE NIGHT', 'HOME RUN', 'CITY LIGHTS', 'PICNIC BASKET', 'SHOOTING STAR', 'ROCK AND ROLL', 'PACK YOUR BAGS', 'FIREWORKS SHOW']);
+});
+t('validator rejects bad levels and keeps the rest playable', () => {
+  const bad = [
+    { id: 'X1', category: 'Test', phrase: "IT'S FINE" },        // punctuation
+    { id: 'X2', category: 'Test', phrase: 'lower case' },
+    { id: 'X3', category: '', phrase: 'NO CATEGORY' },
+    { id: 'L001', category: 'Dup', phrase: 'DUPLICATE ID' },
+    { id: 'X4', category: 'Test', phrase: 'AAAA' },             // one letter only
+    { id: 'X5', category: 'Test', phrase: 'THE QUICK BROWN FOX JUMPS OVER A LAZY DOG' }, // whole alphabet: no wrong cards
+    { id: 'X6', category: 'Test', phrase: 'DOUBLE  SPACE' },
+    { id: 'X7', category: 'Test', phrase: 'SUPERCALIFRAGILISTIC' },
+  ];
+  const warns = []; const built = LV.build([LV.DATA[0], ...bad, LV.DATA[1]], P, w => warns.push(w));
+  assert.deepStrictEqual(built.map(l => l.id), ['L001', 'L002']); assert.strictEqual(warns.length, bad.length);
+  assert.strictEqual(built[1].n, 2, 'play numbers stay consecutive');
+});
+t('[brief 8] v2 save (numbered levels) migrates to level ids; in-progress game keeps its level', () => {
+  localStorage.setItem('solisolve.profile.v1', JSON.stringify({ version: 2, coins: 50, unlocked: 4, byMode: { draw1: { levels: { 3: { bestScore: 10, stars: 1 } }, records: {} }, draw3: { levels: { 1: { bestScore: 20, stars: 2 } }, records: {} } }, records: { totalCoinsEarned: 5 }, settings: { draw: 3 } }));
+  const p = Store.load();
+  assert.deepStrictEqual(Object.keys(p.byMode.draw1.levels), ['L003']); assert.deepStrictEqual(Object.keys(p.byMode.draw3.levels), ['L001']);
+  assert.strictEqual(p.unlocked, 4); assert.strictEqual(p.settings.draw, 3); assert.strictEqual(p.version, 3);
+  localStorage.setItem('solisolve.session.v1', JSON.stringify({ level: 2, sol: { history: [] } }));
+  assert.strictEqual(Store.loadSession().levelId, 'L002');
 });
 console.log(`\n${n} tests passed`);

@@ -114,6 +114,7 @@
   }
   function nextDeal() {
     if (!session) return;
+    if (session.pendingRewards > 0) { toast('Choose your letter card first!'); return openReward(); }
     if (session.sol.moves > 0 && !session.dealWon) session.dealsPlayed++;
     stopAuto(); freshDeal(); render(true); syncHUD(); save();
   }
@@ -286,12 +287,12 @@
     const fast = session.roundSeconds <= C.jokerThreshold(lv.n);
     const r = profile.records;
     if (fast) {
-      session.jokers++; r.fastWinStreak++;
+      session.pendingJoker = true; r.fastWinStreak++;
       r.longestFastWinStreak = Math.max(r.longestFastWinStreak, r.fastWinStreak);
       if (r.fastWinStreak % C.coins.streakLength === 0) { addCoins(C.coins.fastWinStreak); setTimeout(() => toast(`${C.coins.streakLength} fast wins in a row! +${C.coins.fastWinStreak} coins`), 2600); }
     } else r.fastWinStreak = 0;
     save(); syncHUD(); confetti();
-    toast(fast ? `Fast win in ${fmt(session.roundSeconds)}! +${C.coins.winSolitaire} coins and a JOKER` : `Deal won! +${C.coins.winSolitaire} coins`, 2600);
+    toast(fast ? `Fast win in ${fmt(session.roundSeconds)}! +${C.coins.winSolitaire} coins — a Joker joins your reward cards` : `Deal won! +${C.coins.winSolitaire} coins`, 2600);
     showDealWon();
     setTimeout(() => { if (session && session.pendingRewards > 0 && !modalKind) openReward(); }, 1100);
   }
@@ -311,11 +312,15 @@
       return;
     }
     const seed = (session.dealSeed ^ Math.imul(session.rewardSeq + 1, 2654435761)) >>> 0;
-    const choices = P.generateChoices(lv.phrase, ph.revealed, ph.eliminated, tier.choices, seed);
-    if (session.jokers > 0) choices.push({ joker: true });
+    const bp = C.beginnerProtection, protectedFan = bp.levels.includes(lv.n) && session.rewardSeq < bp.rewards;
+    const choices = P.generateChoices(lv.phrase, ph.revealed, ph.eliminated, tier.choices, seed, { allCorrect: protectedFan });
+    const joker = !!session.pendingJoker;
+    if (joker) choices.push({ joker: true });   // 4th card, dealt face-up
     const nGood = choices.filter(c => c.inPhrase).length, nBad = choices.filter(c => c.letter && !c.inPhrase).length;
-    const rule = nGood && nBad ? `${nGood === 1 ? 'One card holds a letter' : `${nGood === 2 ? 'Two' : nGood} cards hold letters`} in the phrase, ${nBad === 1 ? 'one does not' : nBad + ' do not'}.` : 'Every card here holds a letter in the phrase.';
-    const box = openModal(`<h2>Choose a Card</h2><p>${rule}${session.jokers > 0 ? ' <b>The Joker</b> always reveals a letter in the phrase.' : ''}</p>
+    const cardsWord = joker ? 'face-down cards' : 'cards';
+    const rule = nGood && nBad ? `${nGood === 1 ? 'One' : nGood === 2 ? 'Two' : nGood} of the ${cardsWord} ${nGood === 1 ? 'holds a letter' : 'hold letters'} in the phrase, ${nBad === 1 ? 'one does not' : nBad + ' do not'}.`
+      : `${protectedFan ? '<b>Beginner bonus:</b> e' : 'E'}very ${joker ? 'face-down ' : ''}card here holds a letter in the phrase.`;
+    const box = openModal(`<h2>Choose a Card</h2><p>${rule}${joker ? ' Or take the face-up <b>Joker</b> — it always reveals a letter.' : ''}</p>
       <div class="reward-stage" id="stage"></div><p class="msg" id="rmsg">&nbsp;</p><div class="actions" id="racts"></div>`, { kind: 'reward', wide: true });
     const stage = box.querySelector('#stage');
     const els = choices.map((ch, i) => {
@@ -323,7 +328,6 @@
       const mid = (choices.length - 1) / 2, rot = (i - mid) * 7;
       el.style.setProperty('--rot', rot + 'deg');
       el.style.transform = `translateX(${(mid - i) * 100}%) rotate(0deg)`; el.classList.add('dealing');
-      if (ch.joker) el.insertAdjacentHTML('afterbegin', '<span class="joker-tag">JOKER</span>');
       stage.appendChild(el);
       el.onclick = () => chooseReward(ch, el, els);
       return el;
@@ -338,13 +342,12 @@
   function chooseReward(choice, el, els) {
     if (el.classList.contains('locked')) return;
     els.forEach(e => e.classList.add('locked'));
-    session.pendingRewards--; session.rewardSeq++;
+    session.pendingRewards--; session.rewardSeq++; session.pendingJoker = false;
     el.style.transform = 'translateY(-14px) scale(1.06)';
     el.classList.add('flipped', 'chosen');
     els.forEach(e => { if (e !== el) e.classList.add('dim'); });
     const lv = levelCfg(), msg = $('#rmsg');
     if (choice.joker) {
-      session.jokers = Math.max(0, session.jokers - 1);
       const jr = useJoker();
       setTimeout(() => {
         msg.innerHTML = jr ? `The Joker reveals <b>${jr.letter}</b> — it appears ${jr.count === 1 ? 'once' : jr.count + ' times'}!` : 'Every letter is already showing — go solve it!';

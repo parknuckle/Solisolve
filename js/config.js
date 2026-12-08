@@ -13,6 +13,9 @@
       { from: 31, to: Infinity, draw: 3, redeals: 1,        choices: 2, easyDeals: false },
     ],
 
+    // Level 1 beginner protection: the first N reward fans of each Level 1 game hold only correct letters.
+    beginnerProtection: { levels: [1], rewards: 1 },
+
     // Win a deal faster than this (seconds) to earn a Joker token. Owner will tune.
     jokerThresholdSeconds: { 1: 300, 2: 300, 3: 300, 4: 300, 5: 300, default: 240 },
 

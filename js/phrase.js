@@ -33,11 +33,11 @@
    * Never offers a revealed or eliminated letter. If too few letters remain,
    * offers fewer cards rather than breaking the correct/incorrect rule.
    */
-  function generateChoices(phrase, revealed, eliminated, numChoices, seed) {
+  function generateChoices(phrase, revealed, eliminated, numChoices, seed, opts) {
     const rand = rng(seed);
     const good = unrevealed(phrase, revealed);
-    const bad = wrongPool(phrase, eliminated);
-    const wantGood = numChoices === 2 ? 1 : 2;
+    const bad = (opts && opts.allCorrect) ? [] : wrongPool(phrase, eliminated);
+    const wantGood = (opts && opts.allCorrect) ? numChoices : (numChoices === 2 ? 1 : 2);
     const choices = [];
     if (!good.length) return choices;              // puzzle fully revealed
     const g = good.slice(), b = bad.slice();

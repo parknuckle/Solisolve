@@ -107,4 +107,13 @@ t('[brief 2] Joker never reveals eliminated or already revealed letters; null wh
     assert.strictEqual(l, null); assert.ok(P.isFullyRevealed(lv.phrase, st.revealed));
   }
 });
+t('[brief 4] beginner-protection fan holds only correct letters; normal fans keep 2 right + 1 wrong', () => {
+  for (let seed = 0; seed < 100; seed++) {
+    const prot = P.generateChoices('BREEZY DAY', [], [], 3, seed, { allCorrect: true });
+    assert.strictEqual(prot.length, 3); assert.ok(prot.every(c => c.inPhrase));
+    const norm = P.generateChoices('BREEZY DAY', [], [], 3, seed);
+    assert.strictEqual(norm.filter(c => c.inPhrase).length, 2); assert.strictEqual(norm.filter(c => !c.inPhrase).length, 1);
+  }
+  assert.deepStrictEqual(C.beginnerProtection.levels, [1]);
+});
 console.log(`\n${n} tests passed`);

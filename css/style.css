@@ -258,9 +258,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .rcard.flipped .rinner { transform: rotateY(180deg); }
 .rcard.dim { filter: brightness(.5) saturate(.6); }
 .rcard.chosen { box-shadow: 0 0 0 3px var(--gold-300), 0 0 30px 8px rgba(255,231,160,.7); }
-.rcard.is-joker:not(.flipped) .back { box-shadow: 0 0 0 3px var(--gold-300), 0 0 24px 8px rgba(110,230,160,.75); animation: jokerGlow 1.4s infinite alternate; }
+/* Joker is dealt face-up: no flip, its own glow */
+.rcard.is-joker .rinner, .rcard.is-joker.flipped .rinner { transform: none; }
+.rcard.is-joker .rface { transform: none; box-shadow: 0 0 0 3px var(--gold-300), 0 0 24px 8px rgba(110,230,160,.75); animation: jokerGlow 1.4s infinite alternate; }
+.rcard.is-joker.locked .rface { animation: none; }
 @keyframes jokerGlow { to { box-shadow: 0 0 0 3px var(--gold-300), 0 0 34px 14px rgba(200,120,255,.85); } }
-.joker-tag { position: absolute; left: 50%; top: -12px; transform: translateX(-50%); z-index: 3; font-family: var(--display); font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--gold-grad); color: var(--purple-900); white-space: nowrap; }
 .joker-face img { width: 100%; height: 100%; object-fit: cover; }
 .letter-face { background: linear-gradient(160deg, #fffdf6, var(--ivory) 55%, var(--ivory-2)); border: 2px solid var(--gold-500); display: grid; place-items: center; color: var(--purple-800); }
 .rl { font-family: var(--serif); font-weight: 700; font-size: 62cqw; line-height: 1; }

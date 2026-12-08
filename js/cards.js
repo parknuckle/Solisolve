@@ -46,15 +46,19 @@
     return el;
   }
 
-  /** Letter reward card: same back, flips to a large letter (or the Joker). */
+  /** Reward card. Letter cards are face-down and flip to a large letter.
+      The Joker is dealt FACE-UP with the approved Joker artwork. */
   function rewardCardEl(choice) {
     const el = document.createElement('button');
-    el.className = 'rcard' + (choice.joker ? ' is-joker' : '');
-    const front = choice.joker
-      ? `<div class="rface joker-face"><img src="assets/joker.webp" alt="Joker"></div>`
-      : `<div class="rface letter-face ${choice.inPhrase ? 'good' : 'bad'}"><span class="rl">${choice.letter}</span><span class="rmark">${choice.inPhrase ? '✓' : '✕'}</span><span class="remb">S</span></div>`;
-    el.innerHTML = `<div class="rinner"><div class="back"></div>${front}</div>`;
-    el.setAttribute('aria-label', choice.joker ? 'Joker card' : 'Face-down letter card');
+    if (choice.joker) {
+      el.className = 'rcard is-joker';
+      el.innerHTML = `<div class="rinner"><div class="rface joker-face"><img src="assets/joker.webp" alt=""></div></div>`;
+      el.setAttribute('aria-label', 'Joker card, face up: reveals a random letter in the phrase');
+      return el;
+    }
+    el.className = 'rcard';
+    el.innerHTML = `<div class="rinner"><div class="back"></div><div class="rface letter-face ${choice.inPhrase ? 'good' : 'bad'}"><span class="rl">${choice.letter}</span><span class="rmark">${choice.inPhrase ? '✓' : '✕'}</span><span class="remb">S</span></div></div>`;
+    el.setAttribute('aria-label', 'Face-down letter card');
     return el;
   }
 

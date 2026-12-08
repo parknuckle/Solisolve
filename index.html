@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a0f45">
+<title>SoliSolve</title>
+<meta name="claude:search" content="SoliSolve is a browser card game that combines Klondike Solitaire with a hidden-phrase word puzzle. Win a solitaire deal to pick a face-down letter card, then reveal letters on a game-show style phrase board and solve the phrase. Purple, gold and emerald casino look with coins, stars, a Joker card and a shop. Similar to Wheel of Fortune crossed with classic solitaire.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cinzel@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cinzel-decorative@5/900.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="table-emerald back-solisolve">
+<div id="app">
+
+  <!-- ============ OPENING SCREEN ============ -->
+  <section id="menu" class="screen active">
+    <div class="menu-coins coin-pill"><span class="coin"></span><span data-coins>0</span></div>
+    <button class="icon-btn menu-settings" data-action="settings" aria-label="Settings">⚙&#xFE0E;</button>
+    <div class="menu-inner">
+      <div class="menu-fan" aria-hidden="true">
+        <div class="fan-card fan-left"><img src="assets/card-back.webp" alt=""></div>
+        <div class="fan-card fan-mid" id="menuAce"></div>
+        <div class="fan-card fan-right"><img src="assets/joker.webp" alt=""></div>
+      </div>
+      <h1 class="logo">SoliSolve</h1>
+      <p class="tagline">Win the deal &nbsp;·&nbsp; Earn a letter &nbsp;·&nbsp; Solve the phrase</p>
+      <div class="menu-buttons">
+        <button class="btn btn-green btn-xl" data-action="play">Play</button>
+        <button class="btn btn-purple" id="continueBtn" data-action="continue" hidden>Continue Level</button>
+        <div class="menu-row">
+          <button class="btn btn-purple" data-action="howto">How to Play</button>
+          <button class="btn btn-purple" data-action="shop">Shop</button>
+          <button class="btn btn-purple" data-action="scores">High Scores</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LEVEL SELECT ============ -->
+  <section id="levels" class="screen">
+    <header class="simple-head">
+      <button class="icon-btn" data-action="menu" aria-label="Back">←</button>
+      <h2 class="logo small">Choose a Level</h2>
+      <div class="coin-pill"><span class="coin"></span><span data-coins>0</span></div>
+    </header>
+    <div class="level-grid" id="levelGrid"></div>
+  </section>
+
+  <!-- ============ GAME (two sliding views) ============ -->
+  <section id="game" class="screen">
+    <div class="track" id="track">
+
+      <!-- Solitaire view -->
+      <div class="view sol-view">
+        <header class="topbar">
+          <button class="icon-btn" data-action="menu" aria-label="Main menu">←</button>
+          <div class="top-center">
+            <div class="logo tiny">SoliSolve</div>
+            <div class="level-chip"><span data-level-label>Level 1</span> · <span data-category>NATURE</span></div>
+          </div>
+          <div class="top-right">
+            <div class="coin-pill"><span class="coin"></span><span data-coins>0</span></div>
+            <button class="icon-btn" data-action="settings" aria-label="Settings">⚙&#xFE0E;</button>
+          </div>
+        </header>
+        <main class="felt-frame">
+          <div class="felt" id="felt">
+            <div id="board" class="board"></div>
+            <div class="deal-won" id="dealWon" hidden>
+              <div class="deal-won-inner">
+                <div class="dw-title">Deal Won!</div>
+                <button class="btn btn-green" data-action="claim" id="claimBtn">Choose Your Letter</button>
+                <button class="btn btn-purple" data-action="nextdeal" id="nextDealBtn">Deal Next Game</button>
+              </div>
+            </div>
+          </div>
+        </main>
+        <footer class="controls">
+          <button class="ctl ctl-phrase" data-action="toboard"><span class="ctl-ico">▦</span><span>Phrase Board</span></button>
+          <div class="ctl-stat"><span class="ctl-ico">⏱&#xFE0E;</span><span id="timer">0:00</span></div>
+          <div class="ctl-stat"><span class="ctl-lbl">Moves</span><span id="moves">0</span></div>
+          <button class="ctl" data-action="undo"><span class="ctl-ico">↶</span><span>Undo</span></button>
+          <button class="ctl" data-action="hint"><span class="ctl-ico">✦</span><span>Hint</span></button>
+        </footer>
+      </div>
+
+      <!-- Phrase board view -->
+      <div class="view board-view">
+        <header class="topbar">
+          <button class="icon-btn" data-action="tosol" aria-label="Back to solitaire">←</button>
+          <div class="top-center"><div class="logo tiny">SoliSolve</div><div class="env" data-env>Lakeside</div></div>
+          <div class="top-right"><button class="icon-btn" data-action="settings" aria-label="Settings">⚙&#xFE0E;</button></div>
+        </header>
+        <div class="pb-status">
+          <div class="pill"><span data-level-label>Level 1</span><span class="mini-stars" id="pbStars">☆☆☆</span></div>
+          <div class="category-banner"><small>Category</small><strong data-category>NATURE</strong></div>
+          <div class="coin-pill"><span class="coin"></span><span data-coins>0</span></div>
+        </div>
+        <div class="marquee">
+          <div class="marquee-inner"><div class="phrase" id="phrase"></div></div>
+        </div>
+        <div class="letters-panel">
+          <div class="lp-row"><span class="lp-lbl">Revealed</span><span class="lp-letters good" id="revealedList">—</span></div>
+          <div class="lp-row"><span class="lp-lbl">Eliminated</span><span class="lp-letters bad" id="eliminatedList">—</span></div>
+        </div>
+        <div class="pb-stats">
+          <span>Deals played: <b id="roundsUsed">0</b></span>
+          <span>Wins: <b id="winsUsed">0</b></span>
+          <span>Jokers: <b id="jokerCount">0</b></span>
+        </div>
+        <div class="clue" id="clue" hidden></div>
+        <div class="pb-buttons">
+          <button class="btn btn-purple" data-action="tosol"><span class="b-ico">🂡&#xFE0E;</span>Back to Solitaire</button>
+          <button class="btn btn-green" data-action="usejoker" id="useJokerBtn">Use Joker<small>(Choose a Letter)</small></button>
+          <button class="btn btn-purple" data-action="solve"><span class="b-ico">✓</span>Solve Phrase</button>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <div class="modal-wrap" id="modal" hidden><div class="modal" id="modalBox"></div></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/solitaire.js"></script>
+<script src="js/phrase.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 /* SoliSolve — game controller: screens, rendering, input, rewards, scoring, shop. */
 (function () {
   const SFX = (n, d) => window.Sound && window.Sound.play(n, d);
+  const V = window.Solver;
   const C = window.SS_CONFIG, S = window.Solitaire, P = window.Phrase, Cards = window.Cards, Store = window.Store;
   const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
   const board = $('#board'), track = $('#track');
@@ -112,12 +113,14 @@
     show('game');
     save();
   }
-  function freshDeal() {
+  function freshDeal(replay) {
     const tier = C.tierFor(session.level);
     let seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-    const draw = profile.settings.draw === 3 ? 3 : 1;
-    const opts = { draw, redeals: tier.redeals };
-    if (tier.easyDeals) seed = S.easySeed(seed, opts);
+    const draw = replay ? replay.draw : profile.settings.draw === 3 ? 3 : 1;
+    const opts = { draw, redeals: replay ? replay.redeals : tier.redeals };
+    if (replay) seed = replay.seed;
+    else if (tier.easyDeals) seed = S.easySeed(seed, opts);
+    session.stuck = false; session.stuckShownAt = -1; session.stuckDismissed = false; $('#stuckPanel').hidden = true;
     session.sol = S.newGame(seed, opts);
     session.modesUsed = Array.from(new Set([...(session.modesUsed || []), draw]));
     session.dealSeed = seed; session.roundSeconds = 0; session.dealWon = false;
@@ -125,11 +128,41 @@
     Object.values(cardEls).forEach(el => el.remove()); cardEls = {};
     $('#dealWon').hidden = true;
   }
-  function nextDeal() {
+  function nextDeal(opts) {
     if (!session) return;
     if (session.pendingRewards > 0) { toast('Choose your letter card first!'); return openReward(); }
-    if (session.sol.moves > 0 && !session.dealWon) session.dealsPlayed++;
-    stopAuto(); freshDeal(); render(true); syncHUD(); save();
+    const free = opts && opts.free;
+    if (!session.dealWon) logDeal((opts && opts.logAs) || (free ? 'stuck' : session.sol.moves > 0 ? 'abandoned' : 'skipped'));
+    if (session.sol.moves > 0 && !session.dealWon && !free) session.dealsPlayed++;
+    stopAuto(); freshDeal(opts && opts.replay); render(true); syncHUD(); save(); checkStuck();
+  }
+
+  /* ---------------- deal recording ---------------- */
+  // Deal ID = draw mode, pass limit (U = unlimited) and shuffle seed. Enough to rebuild the exact deal.
+  const dealId = g => `${g.draw}-${g.redeals === Infinity ? 'U' : g.redeals}-${g.seed}`;
+  function parseDealId(id) {
+    const m = String(id || '').trim().match(/^([13])-(U|\d+)-(\d+)$/i);
+    return m ? { draw: +m[1], redeals: m[2].toUpperCase() === 'U' ? Infinity : +m[2], seed: +m[3] >>> 0 } : null;
+  }
+  function logDeal(result) {
+    if (!session) return;
+    const g = session.sol;
+    profile.dealLog = [{ id: dealId(g), level: levelCfg().id, result, moves: g.moves, seconds: session.roundSeconds, at: new Date().toISOString() }, ...(profile.dealLog || [])].slice(0, 50);
+    Store.save(profile);
+  }
+
+  /* ---------------- stuck detection ---------------- */
+  let stuckTimer = null;
+  function checkStuck() {
+    clearTimeout(stuckTimer);
+    if (!session || session.dealWon) return;
+    stuckTimer = setTimeout(() => {
+      if (!session || session.dealWon || autoTimer || drag) return;
+      const r = V.findProgress(session.sol, 30000);
+      session.stuck = r.status === 'stuck';
+      if (session.stuck && !session.stuckDismissed && session.stuckShownAt !== session.sol.moves) { session.stuckShownAt = session.sol.moves; $('#stuckPanel').hidden = false; SFX('miss'); }
+      if (!session.stuck) $('#stuckPanel').hidden = true;
+    }, 120);
   }
 
   /* ---------------- solitaire layout & render ---------------- */
@@ -283,7 +316,8 @@
     render(); save();
     const g = session.sol;
     if (S.isWon(g)) return onDealWon();
-    if (S.canAutoFinish(g)) startAuto();
+    if (S.canAutoFinish(g)) return startAuto();
+    checkStuck();
   }
   function startAuto() {
     if (autoTimer) return;
@@ -300,6 +334,7 @@
   function onDealWon() {
     if (session.dealWon) return;
     const lv = levelCfg();
+    logDeal('won'); $('#stuckPanel').hidden = true;
     session.dealWon = true; session.dealsPlayed++; session.wins++; session.pendingRewards++;
     addCoins(C.coins.winSolitaire);
     const fast = session.roundSeconds <= C.jokerThreshold(lv.n);
@@ -571,24 +606,31 @@
   /* ---------------- hint / undo ---------------- */
   function doHint() {
     if (!session || session.dealWon || autoTimer) return;
-    const g = session.sol, moves = S.findMoves(g);
-    const canDraw = g.stock.length || (g.waste.length && S.canRedeal(g));
-    if (!moves.length && !canDraw) return toast('No moves left — start a new deal from Settings.');
+    const g = session.sol;
+    // Look ahead for the nearest real progress (a card turned over or a card to the foundations)
+    // and point at the first move on that path. Never suggests a shuffle that leads nowhere.
+    const plan = V.findProgress(g, 40000);
+    if (plan.status === 'stuck') { session.stuck = true; session.stuckShownAt = g.moves; $('#stuckPanel').hidden = false; return; }
+    if (plan.status !== 'progress') return toast("I can't find a clearly helpful move right now — try drawing from the stock.");
+    const step = V.toEngine(g, plan.path[0]);
+    const why = plan.kind === 'reveal' ? 'turns over a face-down card' : 'gets a card to the foundations';
     const run = () => {
       if (!spend(C.prices.hint)) return;
       session.hintOk = true; save();
-      if (moves.length) {
-        const m = moves[0], ids = S.pickCards(g, m.src).map(c => c.id);
-        cardEls[ids[0]].classList.add('hint-glow');
-        const dstPile = m.dst.type === 'foundation' ? g.foundations[m.dst.idx] : g.tableau[m.dst.col];
-        const dstEl = dstPile.length ? cardEls[dstPile[dstPile.length - 1].id] : board.querySelector(`[data-slot=${m.dst.type === 'foundation' ? 'f' + m.dst.idx : 't' + m.dst.col}]`);
-        dstEl.classList.add(dstPile.length ? 'hint-glow' : 'target-hint');
-        setTimeout(() => { $$('.hint-glow,.target-hint').forEach(e => e.classList.remove('hint-glow', 'target-hint')); }, 1900);
-      } else {
+      const clear = () => setTimeout(() => { $$('.hint-glow,.target-hint').forEach(e => e.classList.remove('hint-glow', 'target-hint')); }, 2200);
+      if (step.draw) {
         const st = board.querySelector('[data-slot=stock]'), top = g.stock.length ? cardEls[g.stock[g.stock.length - 1].id] : st;
-        top.classList.add(top === st ? 'target-hint' : 'hint-glow'); toast('Try drawing from the stock.');
-        setTimeout(() => { $$('.hint-glow,.target-hint').forEach(e => e.classList.remove('hint-glow', 'target-hint')); }, 1900);
+        top.classList.add(top === st ? 'target-hint' : 'hint-glow');
+        toast(g.stock.length ? `Draw from the stock — it leads to a move that ${why}.` : `Turn the waste back over — a card in it ${why.replace('turns', 'helps turn').replace('gets', 'helps get')}.`, 3000);
+        return clear();
       }
+      const ids = S.pickCards(g, step.src).map(c => c.id);
+      cardEls[ids[0]].classList.add('hint-glow');
+      const dstPile = step.dst.type === 'foundation' ? g.foundations[step.dst.idx] : g.tableau[step.dst.col];
+      const dstEl = dstPile.length ? cardEls[dstPile[dstPile.length - 1].id] : board.querySelector(`[data-slot=${step.dst.type === 'foundation' ? 'f' + step.dst.idx : 't' + step.dst.col}]`);
+      dstEl.classList.add(dstPile.length ? 'hint-glow' : 'target-hint');
+      toast(plan.path.length === 1 ? `This move ${why}.` : `This move sets up one that ${why}.`, 2600);
+      clear();
     };
     if (C.prices.hint > 0 && !session.hintOk) confirmBox('Use a Hint?', `A hint highlights a good move for <b>${C.prices.hint} coins</b>. You won't be asked again this level.`, 'Show Hint', run);
     else run();
@@ -597,7 +639,7 @@
     if (!session || session.dealWon || autoTimer) return;
     if (!session.sol.history.length) return toast('Nothing to undo.');
     if (C.prices.undo > 0 && !spend(C.prices.undo)) return;
-    S.undo(session.sol); SFX('flip'); render(); save();
+    S.undo(session.sol); SFX('flip'); render(); save(); checkStuck();
   }
 
   /* ---------------- shop ---------------- */
@@ -673,13 +715,15 @@
   function openSettings() {
     const inGame = !!session && $('#game').classList.contains('active');
     const box = openModal(`<h2>Settings</h2>
-      ${inGame ? `<div class="setting-row"><span>Give up this deal and deal a new one<br><small style="opacity:.75">Counts as a played deal</small></span><button class="btn btn-purple" data-x="newdeal">New Deal</button></div>` : ''}
+      ${inGame ? `<div class="setting-row"><span>Give up this deal and deal a new one<br><small style="opacity:.75">${session.stuck ? 'Free — this deal is stuck' : 'Counts as a played deal'}</small></span><button class="btn btn-purple" data-x="newdeal">New Deal</button></div>
+      <div class="setting-row"><span>Deal ID<br><small style="opacity:.75;font-family:monospace;font-size:13px">${dealId(session.sol)}</small></span><button class="btn btn-purple" data-x="copyid">Copy</button></div>` : ''}
       <div class="setting-row"><span>Draw style<br><small style="opacity:.75">${session && session.sol.draw !== profile.settings.draw ? `Your current deal stays Draw ${session.sol.draw}; the change starts next deal` : 'Changes start with your next deal'}</small></span>
         <span class="seg"><button class="${profile.settings.draw === 1 ? 'on' : ''}" data-x="draw1">Draw 1</button><button class="${profile.settings.draw === 3 ? 'on' : ''}" data-x="draw3">Draw 3</button></span></div>
       <div class="setting-row"><span>Sound effects</span><button class="switch${profile.settings.sound ? ' on' : ''}" data-x="sound" aria-label="Sound effects"></button></div>
       <div class="setting-row"><span>Deck on the right<br><small style="opacity:.75">Stock and waste on the right, foundations on the left</small></span><button class="switch${profile.settings.deckRight ? ' on' : ''}" data-x="deckside" aria-label="Deck on the right"></button></div>
       <div class="setting-row"><span>Test mode<br><small style="opacity:.75">Adds an instant-win button so you can try the letter rewards quickly</small></span><button class="switch${profile.settings.testMode ? ' on' : ''}" data-x="test" aria-label="Test mode"></button></div>
-      ${inGame && profile.settings.testMode ? `<div class="setting-row"><span>Win this deal instantly (test)</span><button class="btn btn-green" data-x="win">Instant Win</button></div>` : ''}
+      ${inGame && profile.settings.testMode ? `<div class="setting-row"><span>Win this deal instantly (test)</span><button class="btn btn-green" data-x="win">Instant Win</button></div>
+      <div class="setting-row"><span>Replay a deal (test)<br><input type="text" id="replayId" placeholder="1-U-123456789" style="margin-top:6px;font-size:16px;padding:8px;width:100%"></span><button class="btn btn-green" data-x="replay">Load</button></div>` : ''}
       <div class="setting-row"><span>How to play</span><button class="btn btn-purple" data-x="howto">Open</button></div>
       <div class="setting-row"><span>Reset all progress<br><small style="opacity:.75">Coins, levels, scores and purchases</small></span><button class="btn btn-purple" data-x="reset">Reset</button></div>
       <div class="actions">${inGame ? '<button class="btn btn-purple" data-x="menu">Main Menu</button>' : ''}<button class="btn btn-green" data-x="close">Close</button></div>`, { kind: 'settings' });
@@ -698,7 +742,14 @@
     on('deckside', () => { profile.settings.deckRight = !profile.settings.deckRight; Store.save(profile); if (measure()) render(); openSettings(); });
     on('test', () => { profile.settings.testMode = !profile.settings.testMode; Store.save(profile); openSettings(); });
     on('win', () => { closeModal(); toSol(); stopAuto(); S.forceWin(session.sol); session.roundSeconds = Math.min(session.roundSeconds, 60); render(); save(); onDealWon(); });
-    on('newdeal', () => confirmBox('Deal a new game?', 'This deal will count as played.', 'New Deal', () => { toSol(); nextDeal(); }));
+    on('newdeal', () => session.stuck ? (closeModal(), toSol(), nextDeal({ free: true }))
+      : confirmBox('Deal a new game?', 'This deal will count as played.', 'New Deal', () => { toSol(); nextDeal(); }));
+    on('copyid', () => { const id = dealId(session.sol); try { navigator.clipboard.writeText(id).then(() => toast('Deal ID copied: ' + id), () => toast('Deal ID: ' + id, 4000)); } catch (e) { toast('Deal ID: ' + id, 4000); } });
+    on('replay', () => {
+      const r = parseDealId(box.querySelector('#replayId').value);
+      if (!r) return toast('That doesn\'t look like a deal ID (example: 1-U-123456789).');
+      closeModal(); toSol(); session.sol.moves = 0; nextDeal({ replay: r, free: true, logAs: 'replaced by replay' }); toast('Replaying deal ' + dealId(session.sol));
+    });
     on('reset', () => confirmBox('Reset everything?', 'All coins, unlocked levels, high scores and purchases will be erased. This cannot be undone.', 'Reset', () => {
       Store.reset(); profile = Store.load(); session = null; stopAuto(); applyCosmetics(); show('menu'); toast('Progress reset.');
     }));
@@ -743,7 +794,11 @@
       howto: openHowTo, shop: () => openShop(), scores: () => openScores(), settings: openSettings,
       toboard: toBoard, tosol: toSol, solve: openSolve, hint: doHint, undo: doUndo,
       usejoker: useHeldJoker,
-      claim: openReward, nextdeal: nextDeal,
+      claim: openReward, nextdeal: () => nextDeal(),
+      stucknew: () => { $('#stuckPanel').hidden = true; nextDeal({ free: true }); toast('Free new deal — your phrase progress is kept.'); },
+      // After the panel is dismissed it stays away for this deal; Hint brings it back and Settings > New Deal stays free.
+      stuckundo: () => { $('#stuckPanel').hidden = true; session.stuckDismissed = true; doUndo(); toast('Undid a move. New Deal in Settings is free while this deal is stuck.', 3200); },
+      stuckclose: () => { $('#stuckPanel').hidden = true; session.stuckDismissed = true; },
     }[a] || (() => {}))();
   });
   document.addEventListener('keydown', e => {

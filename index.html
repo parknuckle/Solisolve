@@ -68,6 +68,15 @@
         <main class="felt-frame">
           <div class="felt" id="felt">
             <div id="board" class="board"></div>
+            <div class="deal-won" id="stuckPanel" hidden>
+              <div class="deal-won-inner">
+                <div class="dw-title" style="font-size:clamp(22px,6vw,32px)">You're Stuck</div>
+                <p style="margin:0;max-width:300px;text-align:center">No move left on this deal can turn over a card or reach the foundations. A new deal is free and your phrase progress is kept.</p>
+                <button class="btn btn-green" data-action="stucknew">Free New Deal</button>
+                <button class="btn btn-purple" data-action="stuckundo">Undo a Move</button>
+                <button class="btn btn-purple" data-action="stuckclose">Keep Looking</button>
+              </div>
+            </div>
             <div class="deal-won" id="dealWon" hidden>
               <div class="deal-won-inner">
                 <div class="dw-title">Deal Won!</div>
@@ -128,6 +137,7 @@
 <script src="js/config.js"></script>
 <script src="js/solitaire.js"></script>
 <script src="js/phrase.js"></script>
+<script src="js/solver.js"></script>
 <script src="js/levels.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/sound.js"></script>

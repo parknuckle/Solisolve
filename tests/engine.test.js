@@ -4,7 +4,8 @@ global.window = undefined;
 const C = require('../js/config.js');
 const S = require('../js/solitaire.js');
 const P = require('../js/phrase.js');
-const LV = require('../js/levels.js');   // fills C.levels from the validated library
+const LV = require('../js/levels.js');
+const V = require('../js/solver.js');   // fills C.levels from the validated library
 global.SS_CONFIG = C; global.localStorage = { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; } };
 const Store = require('../js/storage.js');
 let n = 0; const t = (name, f) => { f(); n++; console.log('ok -', name); };
@@ -195,5 +196,36 @@ t('[brief 8] v2 save (numbered levels) migrates to level ids; in-progress game k
   assert.strictEqual(p.unlocked, 4); assert.strictEqual(p.settings.draw, 3); assert.strictEqual(p.version, 3);
   localStorage.setItem('solisolve.session.v1', JSON.stringify({ level: 2, sol: { history: [] } }));
   assert.strictEqual(Store.loadSession().levelId, 'L002');
+});
+t('rules: solver and game agree on every legal move (cross-check)', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = S.newGame(seed * 7 + 1, { draw: seed % 2 ? 1 : 3 }); const rand = S.rng(seed);
+    for (let step = 0; step < 80; step++) {
+      const st = V.encode(g);
+      for (const m of V.moves(st)) {
+        const e = V.toEngine(g, m), copy = JSON.parse(JSON.stringify(g)); copy.history = []; copy.redeals = g.redeals;
+        assert.ok(e.draw ? S.drawStock(copy) : S.move(copy, e.src, e.dst), 'solver move is legal in the game');
+        assert.strictEqual(V.key(V.encode(copy)), V.key(V.apply(st, m)));
+      }
+      const ms = V.moves(st); if (!ms.length) break;
+      const e = V.toEngine(g, ms[Math.floor(rand() * ms.length)]); e.draw ? S.drawStock(g) : S.move(g, e.src, e.dst);
+    }
+  }
+});
+t('stuck detection: a dead deal is reported stuck; normal deals show progress', () => {
+  assert.strictEqual(V.findProgress(S.newGame(1011, { draw: 1 })).status, 'stuck');
+  for (let seed = 1; seed <= 30; seed++) assert.strictEqual(V.findProgress(S.easySeed(seed, { draw: 1 }) && S.newGame(S.easySeed(seed, { draw: 1 }), { draw: 1 })).status, 'progress');
+});
+t('hint: first suggested move is legal and leads to a reveal or foundation card', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = S.newGame(seed * 13, { draw: seed % 2 ? 1 : 3 }); const plan = V.findProgress(g);
+    if (plan.status !== 'progress') continue;
+    const d0 = g.tableau.flat().filter(c => !c.up).length, f0 = g.foundations.flat().length;
+    for (const m of plan.path) { const e = V.toEngine(g, m); assert.ok(e.draw ? S.drawStock(g) : S.move(g, e.src, e.dst)); }
+    assert.ok(g.tableau.flat().filter(c => !c.up).length < d0 || g.foundations.flat().length > f0);
+  }
+});
+t('starter-level easy deals are winnable (solver confirms)', () => {
+  for (let i = 0; i < 8; i++) { const seed = S.easySeed(i * 7777 + 5, { draw: 1 }); assert.notStrictEqual(V.solve(S.newGame(seed, { draw: 1 }), 300000).result, 'lose'); }
 });
 console.log(`\n${n} tests passed`);

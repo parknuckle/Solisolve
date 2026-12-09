@@ -18,6 +18,7 @@
       owned: { tables: ['emerald'], backs: ['solisolve'] },
       selected: { table: 'emerald', back: 'solisolve' },
       settings: { testMode: false, deckRight: true, draw: 1, sound: true },
+      dealLog: [],   // last 50 deals: { id, level, result, moves, seconds, at } — for reproducing problem games
     };
   }
 

@@ -1,5 +1,6 @@
 /* SoliSolve — game controller: screens, rendering, input, rewards, scoring, shop. */
 (function () {
+  const SFX = (n, d) => window.Sound && window.Sound.play(n, d);
   const C = window.SS_CONFIG, S = window.Solitaire, P = window.Phrase, Cards = window.Cards, Store = window.Store;
   const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
   const board = $('#board'), track = $('#track');
@@ -120,6 +121,7 @@
     session.sol = S.newGame(seed, opts);
     session.modesUsed = Array.from(new Set([...(session.modesUsed || []), draw]));
     session.dealSeed = seed; session.roundSeconds = 0; session.dealWon = false;
+    SFX('shuffle');
     Object.values(cardEls).forEach(el => el.remove()); cardEls = {};
     $('#dealWon').hidden = true;
   }
@@ -251,7 +253,7 @@
 
   function tapMove(src, ids) {
     const g = session.sol, dst = S.bestDestination(g, src);
-    if (dst && S.move(g, src, dst)) return afterMove();
+    if (dst && S.move(g, src, dst)) { SFX(dst.type === 'foundation' ? 'foundation' : 'place'); return afterMove(); }
     shake(ids);
   }
   function dropMove(d) {
@@ -263,16 +265,18 @@
     cands.sort((a, b) => a.dist - b.dist);
     for (const c of cands) {
       if (c.dist > L.cw * 1.1) break;
-      if (S.move(g, d.src, c.dst)) return afterMove();
+      if (S.move(g, d.src, c.dst)) { SFX(c.dst.type === 'foundation' ? 'foundation' : 'place'); return afterMove(); }
     }
-    render();
+    SFX('thud'); render();
   }
   function shake(ids) {
+    SFX('thud');
     (ids || []).forEach(id => { const el = cardEls[id]; if (!el) return; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); });
   }
   function doDraw() {
     if (!session || session.dealWon || autoTimer) return;
-    if (S.drawStock(session.sol)) return afterMove();
+    const recycling = !session.sol.stock.length;
+    if (S.drawStock(session.sol)) { SFX(recycling ? 'recycle' : 'draw'); return afterMove(); }
     if (!session.sol.stock.length && session.sol.waste.length) toast('No redeals left on this level.');
   }
   function afterMove() {
@@ -286,7 +290,7 @@
     autoTimer = setInterval(() => {
       const g = session && session.sol;
       if (!g || !S.autoStep(g)) return stopAuto();
-      render();
+      SFX('foundation'); render();
       if (S.isWon(g)) { stopAuto(); save(); onDealWon(); }
     }, 110);
   }
@@ -305,7 +309,7 @@
       r.longestFastWinStreak = Math.max(r.longestFastWinStreak, r.fastWinStreak);
       if (r.fastWinStreak % C.coins.streakLength === 0) { addCoins(C.coins.fastWinStreak); setTimeout(() => toast(`${C.coins.streakLength} fast wins in a row! +${C.coins.fastWinStreak} coins`), 2600); }
     } else r.fastWinStreak = 0;
-    save(); syncHUD(); confetti();
+    save(); syncHUD(); confetti(); SFX('win');
     toast(fast ? `Fast win in ${fmt(session.roundSeconds)}! +${C.coins.winSolitaire} coins — a Joker joins your reward cards` : `Deal won! +${C.coins.winSolitaire} coins`, 2600);
     showDealWon();
     setTimeout(() => { if (session && session.pendingRewards > 0 && !modalKind) openReward(); }, 1100);
@@ -346,6 +350,7 @@
       el.onclick = () => chooseReward(ch, el, els);
       return el;
     });
+    SFX('deal');
     requestAnimationFrame(() => requestAnimationFrame(() => els.forEach((el, i) => {
       el.style.transitionDelay = i * 90 + 'ms'; el.classList.remove('dealing');
       el.style.transform = `rotate(var(--rot)) translateY(${Math.abs(parseFloat(el.style.getPropertyValue('--rot'))) * 1.2}px)`;
@@ -361,8 +366,9 @@
     el.classList.add('flipped', 'chosen');
     els.forEach(e => { if (e !== el) e.classList.add('dim'); });
     const lv = levelCfg(), msg = $('#rmsg');
+    SFX('flip');
     if (choice.joker) {
-      const jr = useJoker();
+      const jr = useJoker(); SFX(jr ? 'reward' : 'tile', 0.35);
       setTimeout(() => {
         msg.innerHTML = jr ? `The Joker reveals <b>${jr.letter}</b> — it appears ${jr.count === 1 ? 'once' : jr.count + ' times'}!` : 'Every letter is already showing — go solve it!';
         rewardActions();
@@ -371,6 +377,7 @@
     }
     const res = P.applyLetter(session.phrase, lv.phrase, choice.letter);
     if (res.inPhrase) session.pendingAnim = choice.letter;
+    SFX(res.inPhrase ? 'reward' : 'miss', 0.45);
     save(); syncHUD();
     setTimeout(() => {
       msg.innerHTML = res.inPhrase ? `<b>${choice.letter}</b> appears ${res.count === 1 ? 'once' : res.count + ' times'} in the phrase!` : `No <b>${choice.letter}</b> in the phrase — it's been eliminated.`;
@@ -481,7 +488,7 @@
       const isAnim = shown && ch === animLetter;
       return `<div class="tile${shown && !isAnim ? ' rev' : ''}${isAnim ? ' anim' : ''}"><div class="tile-inner"><div class="tile-back"></div><div class="tile-front">${shown ? ch : ''}</div></div></div>`;
     }).join('')).join(`<div style="width:${tile * .55}px"></div>`)}</div>`).join('');
-    host.querySelectorAll('.tile.anim').forEach((t, i) => setTimeout(() => t.classList.add('rev', 'just'), 120 + i * 260));
+    host.querySelectorAll('.tile.anim').forEach((t, i) => setTimeout(() => { t.classList.add('rev', 'just'); SFX('tile'); }, 120 + i * 260));
     syncHUD();
   }
 
@@ -496,7 +503,7 @@
     const go = () => {
       if (!inp.value.trim()) return;
       if (P.isCorrect(inp.value, levelCfg().phrase)) { closeModal(); completeLevel(); }
-      else { session.wrongGuesses++; save(); box.querySelector('#smsg').textContent = "Not quite! Win another deal to reveal more letters, then try again."; inp.select(); }
+      else { SFX('miss'); session.wrongGuesses++; save(); box.querySelector('#smsg').textContent = "Not quite! Win another deal to reveal more letters, then try again."; inp.select(); }
     };
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
     box.querySelector('[data-x=go]').onclick = go;
@@ -544,8 +551,7 @@
     const time = session.levelSeconds, n = lv.n;
     session = null; Store.saveSession(null); Store.save(profile);
 
-    // reveal the whole phrase on the board behind the modal
-    confetti();
+    confetti(); SFX('fanfare');
     const hasNext = !!C.levels[n];
     const box = openModal(`<h2>Level ${n} Complete!</h2>
       <div class="stars-big">${[0, 1, 2].map(i => `<span class="${i < stars ? '' : 'off'}">★</span>`).join('')}</div>
@@ -591,7 +597,7 @@
     if (!session || session.dealWon || autoTimer) return;
     if (!session.sol.history.length) return toast('Nothing to undo.');
     if (C.prices.undo > 0 && !spend(C.prices.undo)) return;
-    S.undo(session.sol); render(); save();
+    S.undo(session.sol); SFX('flip'); render(); save();
   }
 
   /* ---------------- shop ---------------- */
@@ -670,6 +676,7 @@
       ${inGame ? `<div class="setting-row"><span>Give up this deal and deal a new one<br><small style="opacity:.75">Counts as a played deal</small></span><button class="btn btn-purple" data-x="newdeal">New Deal</button></div>` : ''}
       <div class="setting-row"><span>Draw style<br><small style="opacity:.75">${session && session.sol.draw !== profile.settings.draw ? `Your current deal stays Draw ${session.sol.draw}; the change starts next deal` : 'Changes start with your next deal'}</small></span>
         <span class="seg"><button class="${profile.settings.draw === 1 ? 'on' : ''}" data-x="draw1">Draw 1</button><button class="${profile.settings.draw === 3 ? 'on' : ''}" data-x="draw3">Draw 3</button></span></div>
+      <div class="setting-row"><span>Sound effects</span><button class="switch${profile.settings.sound ? ' on' : ''}" data-x="sound" aria-label="Sound effects"></button></div>
       <div class="setting-row"><span>Deck on the right<br><small style="opacity:.75">Stock and waste on the right, foundations on the left</small></span><button class="switch${profile.settings.deckRight ? ' on' : ''}" data-x="deckside" aria-label="Deck on the right"></button></div>
       <div class="setting-row"><span>Test mode<br><small style="opacity:.75">Adds an instant-win button so you can try the letter rewards quickly</small></span><button class="switch${profile.settings.testMode ? ' on' : ''}" data-x="test" aria-label="Test mode"></button></div>
       ${inGame && profile.settings.testMode ? `<div class="setting-row"><span>Win this deal instantly (test)</span><button class="btn btn-green" data-x="win">Instant Win</button></div>` : ''}
@@ -687,6 +694,7 @@
       openSettings(); syncHUD();
     };
     on('draw1', () => setDraw(1)); on('draw3', () => setDraw(3));
+    on('sound', () => { profile.settings.sound = !profile.settings.sound; Store.save(profile); window.Sound && window.Sound.setEnabled(profile.settings.sound); if (profile.settings.sound) SFX('place'); openSettings(); });
     on('deckside', () => { profile.settings.deckRight = !profile.settings.deckRight; Store.save(profile); if (measure()) render(); openSettings(); });
     on('test', () => { profile.settings.testMode = !profile.settings.testMode; Store.save(profile); openSettings(); });
     on('win', () => { closeModal(); toSol(); stopAuto(); S.forceWin(session.sol); session.roundSeconds = Math.min(session.roundSeconds, 60); render(); save(); onDealWon(); });
@@ -759,6 +767,7 @@
 
   /* ---------------- boot ---------------- */
   $('#menuAce').innerHTML = Cards.faceHTML({ suit: 'H', rank: 1 });
+  window.Sound && window.Sound.setEnabled(profile.settings.sound);
   applyCosmetics(); show('menu');
   window.__solisolve = { get session() { return session; }, get profile() { return profile; } }; // for testing in the console
 })();

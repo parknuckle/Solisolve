@@ -17,7 +17,7 @@
       records: { totalCoinsEarned: 0 },
       owned: { tables: ['emerald'], backs: ['solisolve'] },
       selected: { table: 'emerald', back: 'solisolve' },
-      settings: { testMode: false, deckRight: true, draw: 1 },
+      settings: { testMode: false, deckRight: true, draw: 1, sound: true },
     };
   }
 

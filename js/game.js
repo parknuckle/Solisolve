@@ -85,6 +85,7 @@
   }
   function renderLevels() {
     updateCoins();
+    prefetchFor(Math.min(profile.unlocked, C.levels.length));
     $('#levelsMode').textContent = `Showing your Draw ${profile.settings.draw} records · change in Settings`;
     const grid = $('#levelGrid');
     grid.innerHTML = C.levels.map(lv => {
@@ -104,22 +105,59 @@
   });
 
   /* ---------------- level / deal lifecycle ---------------- */
-  function startLevel(n) {
-    session = { level: n, levelId: C.levels[n - 1].id, phrase: { revealed: [], eliminated: [] }, dealsPlayed: 0, wins: 0, jokers: 0, pendingRewards: 0,
-      levelSeconds: 0, roundSeconds: 0, dealWon: false, helpUsed: false, letterBought: false, clueBought: false, hintOk: false,
-      wrongGuesses: 0, rewardSeq: 0, pendingAnim: null, view: 'sol' };
-    freshDeal();
-    track.classList.remove('show-board');
-    show('game');
-    save();
+  /* ---------------- winnable deals ---------------- */
+  // Deals are checked in a background worker; the next deal is prepared while you play.
+  const Deals = (() => {
+    let worker = null, nextId = 0, cache = null;
+    const waiting = new Map();
+    const local = (msg) => ({ id: msg.id, ...window.DealGen.find(msg.startSeed, msg.opts, msg.quality) });
+    try {
+      worker = new Worker('js/dealworker.js');
+      worker.onmessage = e => { const f = waiting.get(e.data.id); if (f) { waiting.delete(e.data.id); f(e.data); } };
+      worker.onerror = () => { worker = null; waiting.forEach((f, id) => f(local(f.msg))); waiting.clear(); };
+    } catch (e) { worker = null; }
+    function request(opts, quality) {
+      const msg = { id: ++nextId, startSeed: (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0, opts, quality };
+      if (!worker) return new Promise(res => setTimeout(() => res(local(msg)), 30));
+      return new Promise(res => { res.msg = msg; waiting.set(msg.id, res); worker.postMessage(msg); });
+    }
+    const key = (o, q) => `${o.draw}|${o.redeals}|${q}`;
+    return {
+      prefetch(opts, quality) { if (!cache || cache.key !== key(opts, quality)) cache = { key: key(opts, quality), p: request(opts, quality) }; },
+      take(opts, quality) { const p = cache && cache.key === key(opts, quality) ? cache.p : request(opts, quality); cache = null; return p; },
+    };
+  })();
+  const dealOpts = level => ({ draw: profile.settings.draw === 3 ? 3 : 1, redeals: C.tierFor(level).redeals });
+  const prefetchFor = level => Deals.prefetch(dealOpts(level), C.tierFor(level).quality);
+
+  /** Get a checked-winnable deal (or the exact deal to replay). Shows "Shuffling…" only if it takes a moment. */
+  async function getDeal(level, replay) {
+    if (replay) return { seed: replay.seed, opts: { draw: replay.draw, redeals: replay.redeals }, quality: 'replay' };
+    const opts = dealOpts(level), q = C.tierFor(level).quality;
+    const t = setTimeout(() => ($('#shuffling').hidden = false), 250);
+    const r = await Deals.take(opts, q);
+    clearTimeout(t); $('#shuffling').hidden = true;
+    return { seed: r.seed, opts, quality: r.quality };
   }
-  function freshDeal(replay) {
-    const tier = C.tierFor(session.level);
-    let seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-    const draw = replay ? replay.draw : profile.settings.draw === 3 ? 3 : 1;
-    const opts = { draw, redeals: replay ? replay.redeals : tier.redeals };
-    if (replay) seed = replay.seed;
-    else if (tier.easyDeals) seed = S.easySeed(seed, opts);
+
+  let starting = false;
+  async function startLevel(n) {
+    if (starting) return; starting = true;
+    try {
+      const d = await getDeal(n);
+      session = { level: n, levelId: C.levels[n - 1].id, phrase: { revealed: [], eliminated: [] }, dealsPlayed: 0, wins: 0, jokers: 0, pendingRewards: 0,
+        levelSeconds: 0, roundSeconds: 0, dealWon: false, helpUsed: false, letterBought: false, clueBought: false, hintOk: false,
+        wrongGuesses: 0, rewardSeq: 0, pendingAnim: null, view: 'sol' };
+      freshDeal(d);
+      track.classList.remove('show-board');
+      show('game');
+      save(); checkStuck();
+    } finally { starting = false; }
+  }
+  function freshDeal(d) {
+    const { seed, opts } = d, draw = opts.draw;
+    session.dealQuality = d.quality;
+    prefetchFor(session.level);
     session.stuck = false; session.stuckShownAt = -1; session.stuckDismissed = false; $('#stuckPanel').hidden = true;
     session.sol = S.newGame(seed, opts);
     session.modesUsed = Array.from(new Set([...(session.modesUsed || []), draw]));
@@ -128,13 +166,18 @@
     Object.values(cardEls).forEach(el => el.remove()); cardEls = {};
     $('#dealWon').hidden = true;
   }
-  function nextDeal(opts) {
-    if (!session) return;
+  let dealing = false;
+  async function nextDeal(opts) {
+    if (!session || dealing) return;
     if (session.pendingRewards > 0) { toast('Choose your letter card first!'); return openReward(); }
+    const s = session;
+    dealing = true;
+    let d; try { d = await getDeal(s.level, opts && opts.replay); } finally { dealing = false; }
+    if (session !== s) return;   // player left the level while shuffling
     const free = opts && opts.free;
     if (!session.dealWon) logDeal((opts && opts.logAs) || (free ? 'stuck' : session.sol.moves > 0 ? 'abandoned' : 'skipped'));
     if (session.sol.moves > 0 && !session.dealWon && !free) session.dealsPlayed++;
-    stopAuto(); freshDeal(opts && opts.replay); render(true); syncHUD(); save(); checkStuck();
+    stopAuto(); freshDeal(d); render(true); syncHUD(); save(); checkStuck();
   }
 
   /* ---------------- deal recording ---------------- */
@@ -147,7 +190,7 @@
   function logDeal(result) {
     if (!session) return;
     const g = session.sol;
-    profile.dealLog = [{ id: dealId(g), level: levelCfg().id, result, moves: g.moves, seconds: session.roundSeconds, at: new Date().toISOString() }, ...(profile.dealLog || [])].slice(0, 50);
+    profile.dealLog = [{ id: dealId(g), level: levelCfg().id, checked: session.dealQuality || 'unknown', result, moves: g.moves, seconds: session.roundSeconds, at: new Date().toISOString() }, ...(profile.dealLog || [])].slice(0, 50);
     Store.save(profile);
   }
 
@@ -748,7 +791,7 @@
     on('replay', () => {
       const r = parseDealId(box.querySelector('#replayId').value);
       if (!r) return toast('That doesn\'t look like a deal ID (example: 1-U-123456789).');
-      closeModal(); toSol(); session.sol.moves = 0; nextDeal({ replay: r, free: true, logAs: 'replaced by replay' }); toast('Replaying deal ' + dealId(session.sol));
+      closeModal(); toSol(); nextDeal({ replay: r, free: true, logAs: 'replaced by replay' }).then(() => toast('Replaying deal ' + dealId(session.sol)));
     });
     on('reset', () => confirmBox('Reset everything?', 'All coins, unlocked levels, high scores and purchases will be erased. This cannot be undone.', 'Reset', () => {
       Store.reset(); profile = Store.load(); session = null; stopAuto(); applyCosmetics(); show('menu'); toast('Progress reset.');

@@ -34,6 +34,13 @@ Open `index.html` in a browser, or run `python3 -m http.server` in this folder a
 | `assets/` | Approved card back and Joker art (cropped from the supplied concept) |
 | `tests/engine.test.js` | `node tests/engine.test.js` — engine and reward-rule tests |
 
+## Deals are always winnable
+Every deal is checked before it is dealt (`js/dealgen.js`, run in the background by `js/dealworker.js`):
+levels 1–5 *easy* (a simple no-tricks player wins it), 6–10 *medium* (a player looking a few moves ahead wins it),
+11+ *hard* (the full search in `js/solver.js` proves a win). The tier's `quality` in `config.js` sets this.
+Hints look ahead for real progress; a stuck deal gets a free redeal. Deal IDs (Settings) reproduce any deal.
+Tools: `node tools/measure.js` (deal-quality report), `node tools/rulescheck.js` (rules cross-check).
+
 ## Adding a level
 Add one line to `js/levels.js` with a new, never-reused `id`. Phrases are CAPITAL letters and single spaces. Run `node tests/engine.test.js`: it validates the whole library.
 

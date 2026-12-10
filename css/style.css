@@ -317,6 +317,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .switch.on { background: var(--emerald-500); }
 .switch.on::after { left: 24px; }
 
+.shuffling { position: absolute; inset: 0; z-index: 2600; display: grid; place-content: center; justify-items: center; gap: 14px; background: rgba(8,2,16,.55); font-family: var(--display); color: var(--gold-300); }
+.shuf-cards { position: relative; width: 60px; height: 84px; }
+.shuf-cards i { position: absolute; inset: 0; border-radius: 7px; border: 2px solid var(--gold-500); background: url(../assets/card-back.webp) center / cover var(--purple-700); animation: shuf 0.9s ease-in-out infinite; }
+.shuf-cards i:nth-child(2) { animation-delay: .15s; } .shuf-cards i:nth-child(3) { animation-delay: .3s; }
+@keyframes shuf { 0%, 100% { transform: translateX(0) rotate(0); } 30% { transform: translateX(-26px) rotate(-10deg); } 60% { transform: translateX(26px) rotate(10deg); } }
 .toast { position: absolute; left: 50%; bottom: 96px; transform: translate(-50%, 20px); padding: 10px 18px; border-radius: 14px; background: rgba(20,6,36,.95);
   border: 2px solid var(--gold-500); font-family: var(--display); font-size: 15px; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; z-index: 3000; text-align: center; max-width: 90%; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }

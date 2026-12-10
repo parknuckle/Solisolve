@@ -5,7 +5,8 @@ const C = require('../js/config.js');
 const S = require('../js/solitaire.js');
 const P = require('../js/phrase.js');
 const LV = require('../js/levels.js');
-const V = require('../js/solver.js');   // fills C.levels from the validated library
+const V = require('../js/solver.js');
+const DG = require('../js/dealgen.js');   // fills C.levels from the validated library
 global.SS_CONFIG = C; global.localStorage = { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; } };
 const Store = require('../js/storage.js');
 let n = 0; const t = (name, f) => { f(); n++; console.log('ok -', name); };
@@ -88,7 +89,7 @@ t('easySeed always returns a deal the greedy player wins', () => {
   for (let i = 0; i < 25; i++) { const seed = S.easySeed(i * 99991 + 3, { draw: 1 }); assert.ok(S.greedyWins(seed, { draw: 1 })); }
 });
 t('starter levels use easy deals, later tiers do not', () => {
-  for (let lv = 1; lv <= 5; lv++) assert.ok(C.tierFor(lv).easyDeals); assert.ok(!C.tierFor(6).easyDeals);
+  assert.deepStrictEqual([1, 5, 6, 10, 11, 40].map(l => C.tierFor(l).quality), ["easy", "easy", "medium", "medium", "hard", "hard"]);
 });
 t('[brief 1] Joker reveals a valid random phrase letter, every occurrence', () => {
   const seen = new Set();
@@ -227,5 +228,22 @@ t('hint: first suggested move is legal and leads to a reveal or foundation card'
 });
 t('starter-level easy deals are winnable (solver confirms)', () => {
   for (let i = 0; i < 8; i++) { const seed = S.easySeed(i * 7777 + 5, { draw: 1 }); assert.notStrictEqual(V.solve(S.newGame(seed, { draw: 1 }), 300000).result, 'lose'); }
+});
+t('winnable deals: every quality returns a deal that passes its check, in both draw modes', () => {
+  for (const draw of [1, 3]) for (const [quality, redeals] of [['easy', Infinity], ['medium', 3], ['hard', Infinity]]) {
+    for (let i = 0; i < 3; i++) {
+      const o = { draw, redeals }, r = DG.find(i * 99991 + draw, o, quality);
+      assert.ok(r && DG.CHECKS[r.quality](r.seed, o), `${quality} draw ${draw}`);
+      const order = ['easy', 'medium', 'hard']; assert.ok(order.indexOf(r.quality) >= order.indexOf(quality), 'falls back only to a stricter winnable check');
+    }
+  }
+});
+t('winnable deals: a passed deal is really won by playing it out (medium) / proven by the solver (hard)', () => {
+  const r = DG.find(4242, { draw: 1, redeals: 3 }, 'medium');
+  const g = S.newGame(r.seed, { draw: 1, redeals: 3 });
+  for (let i = 0; i < 400 && !S.isWon(g); i++) { const p = V.findProgress(g, 8000); for (const m of p.path) { const e = V.toEngine(g, m); e.draw ? S.drawStock(g) : S.move(g, e.src, e.dst); } }
+  assert.ok(S.isWon(g));
+  const h = DG.find(777, { draw: 3, redeals: Infinity }, 'hard');
+  assert.strictEqual(V.solve(S.newGame(h.seed, { draw: 3, redeals: Infinity }), 50000).result, 'win');
 });
 console.log(`\n${n} tests passed`);

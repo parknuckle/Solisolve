@@ -6,12 +6,14 @@
     // Difficulty tiers by level (designed for; MVP ships levels 1–5 on tier 1).
     tiers: [
       // Draw 1 / Draw 3 is the PLAYER's choice (Settings) and is never changed by level.
-      // easyDeals: only deal games a simple no-tricks player can win (starter levels)
-      { from: 1,  to: 5,        redeals: Infinity, choices: 3, easyDeals: true },
-      { from: 6,  to: 10,       redeals: 3,        choices: 3, easyDeals: false },
-      { from: 11, to: 20,       redeals: Infinity, choices: 3, easyDeals: false },
-      { from: 21, to: 30,       redeals: 3,        choices: 2, easyDeals: false },
-      { from: 31, to: Infinity, redeals: 1,        choices: 2, easyDeals: false },
+      // Every deal is checked winnable before it is dealt (js/dealgen.js). quality:
+      //   easy   = a simple no-tricks player wins it      medium = a player looking a few moves ahead wins it
+      //   hard   = the full search proves a win exists
+      { from: 1,  to: 5,        redeals: Infinity, choices: 3, quality: 'easy' },
+      { from: 6,  to: 10,       redeals: 3,        choices: 3, quality: 'medium' },
+      { from: 11, to: 20,       redeals: Infinity, choices: 3, quality: 'hard' },
+      { from: 21, to: 30,       redeals: 3,        choices: 2, quality: 'hard' },
+      { from: 31, to: Infinity, redeals: 1,        choices: 2, quality: 'hard' },
     ],
 
     // Level 1 beginner protection: the first N reward fans of each Level 1 game hold only correct letters.

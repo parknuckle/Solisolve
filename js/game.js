@@ -520,6 +520,14 @@
   }
   function toSol() { if (!session) return; session.view = 'sol'; track.classList.remove('show-board'); }
 
+  /** Shrink text until it fits its box (long categories on small phones). Ellipsis only as a last resort. */
+  function fitText(el, minPx) {
+    if (!el || !el.clientWidth) return;
+    el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth + 1 && size > minPx) { size -= 1; el.style.fontSize = size + 'px'; }
+  }
+
   function syncHUD() {
     if (!session) return;
     const lv = levelCfg();
@@ -533,6 +541,7 @@
     $('#winsUsed').textContent = session.wins;
     $('#jokerCount').textContent = session.jokers;
     $('#difficulty').textContent = C.difficultyLabel(C.difficultyFor(lv));
+    requestAnimationFrame(() => { fitText($('.category-banner strong'), 12); fitText($('.sol-view .chip-cat'), 9); fitText($('.sol-view .level-chip'), 9); });
     const jb = $('#useJokerBtn'); jb.disabled = session.jokers <= 0;
     jb.innerHTML = `Use Joker${session.jokers > 1 ? ' ×' + session.jokers : ''}<small>(Reveals a Letter)</small>`;
     const rec = levelRec(lv, sessionMode());

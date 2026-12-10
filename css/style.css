@@ -102,10 +102,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 18px, rgba(255,255,255,.02) 18px 36px), linear-gradient(180deg, #4a1470, var(--purple-900)); }
 
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 10px 6px; }
-.top-center { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.top-center { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; flex: 1 1 auto; }
 .top-right { display: flex; align-items: center; gap: 8px; }
 .level-chip { font-family: var(--display); font-size: clamp(11px, 2.9vw, 15px); letter-spacing: .08em; color: var(--gold-300);
-  padding: 2px 12px; border-radius: 999px; background: rgba(0,0,0,.3); border: 1px solid rgba(224,176,74,.6); white-space: nowrap; }
+  padding: 2px 12px; border-radius: 999px; background: rgba(0,0,0,.3); border: 1px solid rgba(224,176,74,.6); white-space: nowrap;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .env { font-size: 12px; letter-spacing: .15em; text-transform: uppercase; opacity: .7; }
 
 /* ---- felt + board ---- */
@@ -202,10 +203,13 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .pb-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 12px; max-width: 900px; width: 100%; margin: 0 auto; }
 .pill { display: flex; flex-direction: column; align-items: center; padding: 4px 14px; border-radius: 999px; border: 2px solid var(--gold-500); background: rgba(20,6,36,.75); font-family: var(--display); font-weight: 700; font-size: clamp(12px, 3vw, 16px); }
 .mini-stars { color: var(--gold-400); letter-spacing: 2px; font-size: 1.1em; }
-.category-banner { display: flex; flex-direction: column; align-items: center; padding: 6px 22px; border: 2px solid var(--gold-500);
-  clip-path: polygon(8% 0, 92% 0, 100% 50%, 92% 100%, 8% 100%, 0 50%); background: linear-gradient(180deg, var(--purple-600), var(--purple-900)); min-width: 40%; }
+.category-banner { display: flex; flex-direction: column; align-items: center; padding: 6px 9%; border: 2px solid var(--gold-500);
+  clip-path: polygon(8% 0, 92% 0, 100% 50%, 92% 100%, 8% 100%, 0 50%); background: linear-gradient(180deg, var(--purple-600), var(--purple-900));
+  flex: 1 1 auto; min-width: 0; max-width: 60%; }
 .category-banner small { font-family: var(--display); color: var(--gold-300); font-size: clamp(11px, 2.8vw, 15px); }
-.category-banner strong { font-family: var(--display); font-size: clamp(20px, 5.6vw, 34px); letter-spacing: .06em; }
+.category-banner strong { font-family: var(--display); font-size: clamp(20px, 5.6vw, 34px); letter-spacing: .06em;
+  display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-status .pill, .pb-status .coin-pill { flex: none; }
 
 .marquee { margin: auto auto 0; width: min(100% - 20px, 860px); padding: clamp(12px, 2.4vw, 20px); border-radius: clamp(24px, 5vw, 44px);
   background: radial-gradient(circle, #fffbe0 0 2.5px, #ffd75e 3.5px, rgba(255,200,80,.0) 6px) 0 0 / 26px 26px, linear-gradient(180deg, var(--gold-400), var(--gold-600) 50%, var(--gold-500));
@@ -335,6 +339,13 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 
 /* ===================== RESPONSIVE ===================== */
 @media (max-width: 560px) {
+  /* Phones: category gets its own full-width row; solitaire label splits onto two lines */
+  .pb-status { display: grid; grid-template-columns: auto auto; justify-content: space-between; row-gap: 8px; }
+  .pb-status .category-banner { grid-column: 1 / -1; grid-row: 2; max-width: none; width: 92%; justify-self: center; padding: 4px 9%; }
+  .category-banner strong { font-size: clamp(20px, 7vw, 30px); }
+  .level-chip { border-radius: 12px; padding: 2px 12px 3px; text-align: center; line-height: 1.25; }
+  .chip-sep { display: none; }
+  .chip-cat, .chip-top { display: block; }
   .topbar { padding-left: 6px; padding-right: 6px; }
   .icon-btn { width: 38px; height: 38px; font-size: 19px; }
   .coin-pill { font-size: 13px; padding: 2px 9px 2px 3px; }

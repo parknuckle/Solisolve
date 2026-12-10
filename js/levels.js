@@ -8,6 +8,7 @@
  *   clue        optional, sold in the shop
  *   par         optional, deals for the efficiency bonus (default 4)
  *   speedTarget optional, seconds for the speed bonus (default 1200)
+ *   difficulty  optional 'easy' | 'medium' | 'hard' — overrides the automatic difficulty for this level
  *
  * Play order is the order of this list. Every level is validated on load;
  * an invalid one is skipped with a console warning instead of breaking the game.
@@ -49,6 +50,7 @@
     const letters = P.lettersIn(lv.phrase);
     if (letters.length < 2) errs.push('needs at least 2 different letters');
     if (P.wrongPool(lv.phrase, []).length < 3) errs.push('uses too much of the alphabet to offer wrong-letter cards');
+    if (lv.difficulty !== undefined && !['easy', 'medium', 'hard'].includes(lv.difficulty)) errs.push("difficulty must be 'easy', 'medium' or 'hard'");
     for (const k of ['par', 'speedTarget']) if (lv[k] !== undefined && !(lv[k] > 0)) errs.push(`${k} must be a positive number`);
     if (errs.length) return errs;
     // Prove the reward engine always deals valid cards for this phrase and the puzzle can always be completed.

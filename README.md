@@ -36,8 +36,10 @@ Open `index.html` in a browser, or run `python3 -m http.server` in this folder a
 
 ## Deals are always winnable
 Every deal is checked before it is dealt (`js/dealgen.js`, run in the background by `js/dealworker.js`):
-levels 1–5 *easy* (a simple no-tricks player wins it), 6–10 *medium* (a player looking a few moves ahead wins it),
-11+ *hard* (the full search in `js/solver.js` proves a win). The tier's `quality` in `config.js` sets this.
+**Easy** levels 1–10 (a simple no-tricks player wins it), **Medium** 11–19 (a player looking a few moves ahead wins it),
+from 20 mostly Medium with every 4th level **Hard** (the full search in `js/solver.js` proves a win).
+Set by `difficulty` in `config.js`; any level can override it in `js/levels.js`. Difficulty is shown on level select and the Phrase Board.
+Draw 1 always has unlimited passes; pass limits apply to Draw 3 only. The first hint on each deal is free.
 Hints look ahead for real progress; a stuck deal gets a free redeal. Deal IDs (Settings) reproduce any deal.
 Tools: `node tools/measure.js` (deal-quality report), `node tools/rulescheck.js` (rules cross-check).
 

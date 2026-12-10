@@ -11,6 +11,7 @@
   if (session) {
     const lv = C.levels.find(l => l.id === session.levelId);
     if (lv) session.level = lv.n; else session = null;   // level removed or invalid: drop the stale game
+    if (session && session.freeHints === undefined) session.freeHints = C.freeHintsPerDeal;   // games saved before free hints existed
   }
   let cardEls = {}, locById = {}, posById = {};
   let L = null;               // current layout
@@ -93,6 +94,7 @@
       const stars = rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : '☆☆☆';
       return `<button class="level-card${locked ? ' locked' : ''}" data-level="${lv.n}" ${locked ? 'disabled' : ''}>
         <span class="ln">${locked ? '🔒&#xFE0E;' : lv.n}</span><span class="lc">${lv.category}</span><span class="le">${lv.environment}</span>
+        <span class="diff diff-${C.difficultyFor(lv)}">${C.difficultyLabel(C.difficultyFor(lv))}</span>
         <span class="ls">${stars}</span><span class="lb">${rec ? 'Best ' + rec.bestScore.toLocaleString() : (session && session.level === lv.n ? 'In progress' : '&nbsp;')}</span></button>`;
     }).join('') + `<div class="level-card soon"><span class="ln">${C.levels.length + 1}+</span><span class="lc">More levels</span><span class="le">Coming soon</span></div>`;
   }
@@ -127,13 +129,13 @@
       take(opts, quality) { const p = cache && cache.key === key(opts, quality) ? cache.p : request(opts, quality); cache = null; return p; },
     };
   })();
-  const dealOpts = level => ({ draw: profile.settings.draw === 3 ? 3 : 1, redeals: C.tierFor(level).redeals });
-  const prefetchFor = level => Deals.prefetch(dealOpts(level), C.tierFor(level).quality);
+  const dealOpts = level => { const draw = profile.settings.draw === 3 ? 3 : 1; return { draw, redeals: draw === 1 ? Infinity : C.tierFor(level).draw3Redeals }; };
+  const prefetchFor = level => Deals.prefetch(dealOpts(level), C.difficultyFor(level));
 
   /** Get a checked-winnable deal (or the exact deal to replay). Shows "Shuffling…" only if it takes a moment. */
   async function getDeal(level, replay) {
     if (replay) return { seed: replay.seed, opts: { draw: replay.draw, redeals: replay.redeals }, quality: 'replay' };
-    const opts = dealOpts(level), q = C.tierFor(level).quality;
+    const opts = dealOpts(level), q = C.difficultyFor(level);
     const t = setTimeout(() => ($('#shuffling').hidden = false), 250);
     const r = await Deals.take(opts, q);
     clearTimeout(t); $('#shuffling').hidden = true;
@@ -152,12 +154,14 @@
       track.classList.remove('show-board');
       show('game');
       save(); checkStuck();
+      toast(`Level ${n} · ${C.difficultyLabel(C.difficultyFor(n))}`);
     } finally { starting = false; }
   }
   function freshDeal(d) {
     const { seed, opts } = d, draw = opts.draw;
     session.dealQuality = d.quality;
     prefetchFor(session.level);
+    session.freeHints = C.freeHintsPerDeal;
     session.stuck = false; session.stuckShownAt = -1; session.stuckDismissed = false; $('#stuckPanel').hidden = true;
     session.sol = S.newGame(seed, opts);
     session.modesUsed = Array.from(new Set([...(session.modesUsed || []), draw]));
@@ -353,7 +357,7 @@
     if (!session || session.dealWon || autoTimer) return;
     const recycling = !session.sol.stock.length;
     if (S.drawStock(session.sol)) { SFX(recycling ? 'recycle' : 'draw'); return afterMove(); }
-    if (!session.sol.stock.length && session.sol.waste.length) toast('No redeals left on this level.');
+    if (!session.sol.stock.length && session.sol.waste.length) toast('No passes left through the stock on this level (Draw 3).');
   }
   function afterMove() {
     render(); save();
@@ -528,6 +532,7 @@
     $('#roundsUsed').textContent = roundsUsed();
     $('#winsUsed').textContent = session.wins;
     $('#jokerCount').textContent = session.jokers;
+    $('#difficulty').textContent = C.difficultyLabel(C.difficultyFor(lv));
     const jb = $('#useJokerBtn'); jb.disabled = session.jokers <= 0;
     jb.innerHTML = `Use Joker${session.jokers > 1 ? ' ×' + session.jokers : ''}<small>(Reveals a Letter)</small>`;
     const rec = levelRec(lv, sessionMode());
@@ -657,8 +662,9 @@
     if (plan.status !== 'progress') return toast("I can't find a clearly helpful move right now — try drawing from the stock.");
     const step = V.toEngine(g, plan.path[0]);
     const why = plan.kind === 'reveal' ? 'turns over a face-down card' : 'gets a card to the foundations';
+    const free = (session.freeHints || 0) > 0;
     const run = () => {
-      if (!spend(C.prices.hint)) return;
+      if (free) session.freeHints--; else if (!spend(C.prices.hint)) return;
       session.hintOk = true; save();
       const clear = () => setTimeout(() => { $$('.hint-glow,.target-hint').forEach(e => e.classList.remove('hint-glow', 'target-hint')); }, 2200);
       if (step.draw) {
@@ -675,7 +681,7 @@
       toast(plan.path.length === 1 ? `This move ${why}.` : `This move sets up one that ${why}.`, 2600);
       clear();
     };
-    if (C.prices.hint > 0 && !session.hintOk) confirmBox('Use a Hint?', `A hint highlights a good move for <b>${C.prices.hint} coins</b>. You won't be asked again this level.`, 'Show Hint', run);
+    if (!free && C.prices.hint > 0 && !session.hintOk) confirmBox('Use a Hint?', `A hint highlights a good move for <b>${C.prices.hint} coins</b>. You won't be asked again this level.`, 'Show Hint', run);
     else run();
   }
   function doUndo() {
@@ -690,7 +696,7 @@
     { id: 'randomLetter', name: 'Random Letter', desc: 'Reveals a random hidden letter.', price: C.prices.randomLetter },
     { id: 'chooseLetter', name: 'Choose a Letter', desc: 'Pick any hidden letter to reveal.', price: C.prices.chooseLetter },
     { id: 'clue', name: 'Phrase Clue', desc: 'A helpful clue about the phrase.', price: C.prices.clue },
-    { id: 'hint', name: 'Move Hint', desc: 'Highlights a good solitaire move.', price: C.prices.hint },
+    { id: 'hint', name: 'Move Hint', desc: 'Highlights a move that makes progress. Your first hint each deal is free.', price: C.prices.hint },
     { id: 'extraRedeal', name: 'Extra Redeal', desc: 'One more pass through the stock.', price: C.prices.extraRedeal },
   ];
   function openShop(tab) {
@@ -699,7 +705,7 @@
     if (tab === 'help') {
       body = HELP().map(it => {
         let dis = !session, note = '';
-        if (session && it.id === 'extraRedeal' && session.sol.redeals === Infinity) { dis = true; note = 'Unlimited redeals on this level'; }
+        if (session && it.id === 'extraRedeal' && session.sol.redeals === Infinity) { dis = true; note = 'Unlimited passes on this deal'; }
         if (session && it.id === 'clue' && session.clueBought) { dis = true; note = 'Already unlocked'; }
         if (session && (it.id === 'randomLetter' || it.id === 'chooseLetter') && P.isFullyRevealed(levelCfg().phrase, session.phrase.revealed)) { dis = true; note = 'All letters revealed'; }
         return `<div class="shop-item"><span class="nm">${it.name}</span><span class="ds">${note || it.desc}</span>
@@ -805,6 +811,7 @@
       <li><b>Win fast</b> (under ${Math.round(C.jokerThreshold(1) / 60)} minutes) to earn a <b>Joker</b>. The Joker always reveals a letter that's in the phrase, picked at random.</li>
       <li>Swipe over to the <b>Phrase Board</b> any time. Your cards stay exactly where you left them.</li>
       <li><b>Solve the phrase</b> whenever you think you know it. Fewer deals, more hidden tiles and faster solves mean more stars, coins and points.</li>
+      <li>Every deal can be won. Levels are marked <b>Easy</b>, <b>Medium</b> or <b>Hard</b>. Your first <b>Hint</b> on each deal is free, and if a deal gets stuck you get a free new one.</li>
       <li>Spend coins in the <b>Shop</b> on letters, clues, hints and new tables and card backs.</li></ol>
       <div class="actions"><button class="btn btn-green" data-x="ok">Got it</button></div>`, { kind: 'info' }).querySelector('[data-x=ok]').onclick = closeModal;
   }

@@ -88,8 +88,11 @@ t('reveal shows every occurrence', () => {
 t('easySeed always returns a deal the greedy player wins', () => {
   for (let i = 0; i < 25; i++) { const seed = S.easySeed(i * 99991 + 3, { draw: 1 }); assert.ok(S.greedyWins(seed, { draw: 1 })); }
 });
-t('starter levels use easy deals, later tiers do not', () => {
-  assert.deepStrictEqual([1, 5, 6, 10, 11, 40].map(l => C.tierFor(l).quality), ["easy", "easy", "medium", "medium", "hard", "hard"]);
+t('difficulty schedule: Easy 1-10, Medium 11-19, Hard mixed in from 20', () => {
+  assert.deepStrictEqual([1, 8, 10, 11, 19, 20, 21, 22, 23, 24, 27].map(l => C.difficultyFor(l)),
+    ['easy', 'easy', 'easy', 'medium', 'medium', 'medium', 'medium', 'medium', 'hard', 'medium', 'hard']);
+  assert.strictEqual(C.difficultyFor({ n: 3, difficulty: 'hard' }), 'hard', 'per-level override');
+  C.tiers.forEach(tr => assert.strictEqual(tr.redeals, undefined, 'pass limits are Draw 3 only (draw3Redeals)'));
 });
 t('[brief 1] Joker reveals a valid random phrase letter, every occurrence', () => {
   const seen = new Set();
@@ -245,5 +248,15 @@ t('winnable deals: a passed deal is really won by playing it out (medium) / prov
   assert.ok(S.isWon(g));
   const h = DG.find(777, { draw: 3, redeals: Infinity }, 'hard');
   assert.strictEqual(V.solve(S.newGame(h.seed, { draw: 3, redeals: Infinity }), 50000).result, 'win');
+});
+t('saved Draw 1 game from before the change gets unlimited passes', () => {
+  localStorage.setItem('solisolve.session.v1', JSON.stringify({ level: 8, levelId: 'L008', sol: { draw: 1, redeals: 3, history: [] } }));
+  assert.strictEqual(Store.loadSession().sol.redeals, Infinity);
+  localStorage.setItem('solisolve.session.v1', JSON.stringify({ level: 8, levelId: 'L008', sol: { draw: 3, redeals: 3, history: [] } }));
+  assert.strictEqual(Store.loadSession().sol.redeals, 3, 'Draw 3 keeps its limit');
+});
+t('level validator accepts a difficulty override and rejects a bad one', () => {
+  assert.deepStrictEqual(LV.validateLevel({ id: 'Z1', category: 'T', phrase: 'TEST ME', difficulty: 'hard' }, new Set(), P), []);
+  assert.strictEqual(LV.validateLevel({ id: 'Z2', category: 'T', phrase: 'TEST ME', difficulty: 'brutal' }, new Set(), P).length, 1);
 });
 console.log(`\n${n} tests passed`);

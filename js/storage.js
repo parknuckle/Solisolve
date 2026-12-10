@@ -76,6 +76,7 @@
     if (!s) return null;
     s = JSON.parse(JSON.stringify(s), (k, v) => (v === '__inf' ? Infinity : v));
     if (!s.levelId && LEGACY_IDS[s.level]) s.levelId = LEGACY_IDS[s.level];   // in-progress game from before level ids
+    if (s.sol && s.sol.draw === 1) s.sol.redeals = Infinity;                   // Draw 1 is now always unlimited passes
     return s;
   }
 

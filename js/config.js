@@ -4,17 +4,23 @@
     startingCoins: 500,
 
     // Difficulty tiers by level (designed for; MVP ships levels 1–5 on tier 1).
+    // Draw 1 / Draw 3 is the PLAYER's choice (Settings) and is never changed by level.
+    // Draw 1 always has unlimited passes through the stock. Pass limits below apply to Draw 3 only.
     tiers: [
-      // Draw 1 / Draw 3 is the PLAYER's choice (Settings) and is never changed by level.
-      // Every deal is checked winnable before it is dealt (js/dealgen.js). quality:
-      //   easy   = a simple no-tricks player wins it      medium = a player looking a few moves ahead wins it
-      //   hard   = the full search proves a win exists
-      { from: 1,  to: 5,        redeals: Infinity, choices: 3, quality: 'easy' },
-      { from: 6,  to: 10,       redeals: 3,        choices: 3, quality: 'medium' },
-      { from: 11, to: 20,       redeals: Infinity, choices: 3, quality: 'hard' },
-      { from: 21, to: 30,       redeals: 3,        choices: 2, quality: 'hard' },
-      { from: 31, to: Infinity, redeals: 1,        choices: 2, quality: 'hard' },
+      { from: 1,  to: 10,       draw3Redeals: Infinity, choices: 3 },
+      { from: 11, to: 20,       draw3Redeals: 3,        choices: 3 },
+      { from: 21, to: 30,       draw3Redeals: 3,        choices: 2 },
+      { from: 31, to: Infinity, draw3Redeals: 1,        choices: 2 },
     ],
+
+    // Deal difficulty. Every deal is checked winnable before it is dealt (js/dealgen.js):
+    //   Easy   = a simple no-tricks player wins it
+    //   Medium = a player looking a few moves ahead wins it
+    //   Hard   = the full search proves a win exists (needs real skill)
+    // A level in js/levels.js can override with  difficulty: 'easy' | 'medium' | 'hard'.
+    difficulty: { easyThrough: 10, mediumThrough: 19, hardEvery: 4 },   // from level 20: every 4th level is Hard, the rest Medium
+
+    freeHintsPerDeal: 1,
 
     // Level 1 beginner protection: the first N reward fans of each Level 1 game hold only correct letters.
     beginnerProtection: { levelIds: ['L001'], rewards: 1 },
@@ -73,6 +79,16 @@
   CONFIG.tierFor = function (level) {
     return CONFIG.tiers.find(t => level >= t.from && level <= t.to) || CONFIG.tiers[0];
   };
+  /** 'easy' | 'medium' | 'hard' for a level number (or level object with an optional override). */
+  CONFIG.difficultyFor = function (level) {
+    const lv = typeof level === 'object' ? level : CONFIG.levels.find(l => l.n === level);
+    if (lv && lv.difficulty) return lv.difficulty;
+    const n = typeof level === 'object' ? level.n : level, d = CONFIG.difficulty;
+    if (n <= d.easyThrough) return 'easy';
+    if (n <= d.mediumThrough) return 'medium';
+    return (n - d.mediumThrough) % d.hardEvery === 0 ? 'hard' : 'medium';   // 20,21,22 medium, 23 hard, ...
+  };
+  CONFIG.difficultyLabel = q => ({ easy: 'Easy', medium: 'Medium', hard: 'Hard' }[q] || q);
   CONFIG.jokerThreshold = function (level) {
     return CONFIG.jokerThresholdSeconds[level] || CONFIG.jokerThresholdSeconds.default;
   };

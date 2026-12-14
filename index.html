@@ -121,6 +121,14 @@
           <span>Difficulty: <b id="difficulty">Easy</b></span>
         </div>
         <div class="clue" id="clue" hidden></div>
+        <div class="solve-ui" id="solveUI" hidden>
+          <p class="solve-msg" id="solveMsg">Tap a tile, then tap a letter.</p>
+          <div class="kb" id="kb"></div>
+          <div class="solve-actions">
+            <button class="btn btn-purple" data-action="solvecancel">Cancel</button>
+            <button class="btn btn-green" data-action="solvecheck">Check Answer</button>
+          </div>
+        </div>
         <div class="pb-buttons">
           <button class="btn btn-purple" data-action="tosol"><span class="b-ico">🂡&#xFE0E;</span>Back to Solitaire</button>
           <button class="btn btn-green" data-action="usejoker" id="useJokerBtn">Use Joker<small>(Reveals a Letter)</small></button>

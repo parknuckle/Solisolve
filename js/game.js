@@ -523,7 +523,7 @@
     renderPhrase();
     if (session.pendingAnim) { const a = session.pendingAnim; session.pendingAnim = null; save(); setTimeout(() => renderPhrase(a), 380); }
   }
-  function toSol() { if (!session) return; session.view = 'sol'; track.classList.remove('show-board'); }
+  function toSol() { if (!session) return; if (solving()) closeSolve(); session.view = 'sol'; track.classList.remove('show-board'); }
 
   /** Shrink text until it fits its box (long categories on small phones). Ellipsis only as a last resort. */
   function fitText(el, minPx) {
@@ -546,6 +546,8 @@
     $('#roundsUsed').textContent = roundsUsed();
     $('#winsUsed').textContent = session.wins;
     $('#jokerCount').textContent = session.jokers;
+    $('.board-view').classList.toggle('solving', solving()); $('#solveUI').hidden = !solving();
+    if (solving()) renderKB();
     $('#difficulty').textContent = C.difficultyLabel(C.difficultyFor(lv));
     $('#difficulty').className = 'diff-text-' + C.difficultyFor(lv);
     requestAnimationFrame(() => { fitText($('.category-banner strong'), 12); fitText($('.sol-view .chip-cat'), 9); fitText($('.sol-view .level-chip'), 9); });
@@ -581,33 +583,92 @@
     }
     tile = Math.floor(Math.min(tile, maxTile));
     host.style.setProperty('--tile', tile + 'px');
-    const anim = [];
-    host.innerHTML = lines.map(line => `<div class="word" style="gap:${tile * .12}px">${line.map(w => w.split('').map(ch => {
-      const shown = rev.includes(ch);
-      const isAnim = shown && ch === animLetter;
-      return `<div class="tile${shown && !isAnim ? ' rev' : ''}${isAnim ? ' anim' : ''}"><div class="tile-inner"><div class="tile-back"></div><div class="tile-front">${shown ? ch : ''}</div></div></div>`;
-    }).join('')).join(`<div style="width:${tile * .55}px"></div>`)}</div>`).join('');
+    const sv = session.solve && session.solve.active ? session.solve : null;
+    if (sv) { const hid = hiddenIdx(); if (!hid.includes(sv.sel)) sv.sel = hid.find(i => !sv.draft[i]) ?? hid[0]; }
+    let pos = 0;   // index of each tile in the phrase string (spaces included), used by tap-to-fill solving
+    const wordHTML = w => { const start = pos; pos += w.length + 1; return w.split('').map((ch, k) => {
+      const i = start + k, shown = rev.includes(ch), isAnim = shown && ch === animLetter;
+      const fill = sv && !shown, d = fill && sv.draft[i] ? sv.draft[i] : '';
+      return `<div class="tile${shown && !isAnim ? ' rev' : ''}${isAnim ? ' anim' : ''}${fill ? ' fill' : ''}${fill && sv.sel === i ? ' sel' : ''}" data-i="${i}"><div class="tile-inner"><div class="tile-back">${d ? `<span class="dl">${d}</span>` : ''}</div><div class="tile-front">${shown ? ch : ''}</div></div></div>`;
+    }).join(''); };
+    host.innerHTML = lines.map(line => `<div class="word" style="gap:${tile * .12}px">${line.map(wordHTML).join(`<div style="width:${tile * .55}px"></div>`)}</div>`).join('');
     host.querySelectorAll('.tile.anim').forEach((t, i) => setTimeout(() => { t.classList.add('rev', 'just'); SFX('tile'); }, 120 + i * 260));
     syncHUD();
   }
 
   /* ---------------- solving ---------------- */
+  /* Tap-to-fill: the board itself becomes the answer sheet. Tap a hidden tile, then a letter.
+     Revealed and eliminated letters are greyed out on the keyboard (they can't be in a hidden tile). */
+  const KB_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+  const hiddenIdx = () => { const ph = levelCfg().phrase, rev = session.phrase.revealed; const out = []; for (let i = 0; i < ph.length; i++) if (ph[i] !== ' ' && !rev.includes(ph[i])) out.push(i); return out; };
+  const solving = () => !!(session && session.solve && session.solve.active);
+
   function openSolve() {
     if (!session) return;
-    const box = openModal(`<h2>Solve the Phrase</h2><p>Category: <b>${levelCfg().category}</b></p>
-      <input type="text" id="guess" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Type the phrase">
-      <p class="msg" id="smsg">&nbsp;</p><div class="actions"><button class="btn btn-purple" data-x="no">Keep Playing</button><button class="btn btn-green" data-x="go">Solve!</button></div>`, { kind: 'info' });
-    const inp = box.querySelector('#guess');
-    setTimeout(() => inp.focus(), 50);
-    const go = () => {
-      if (!inp.value.trim()) return;
-      if (P.isCorrect(inp.value, levelCfg().phrase)) { closeModal(); completeLevel(); }
-      else { SFX('miss'); session.wrongGuesses++; save(); box.querySelector('#smsg').textContent = "Not quite! Win another deal to reveal more letters, then try again."; inp.select(); }
-    };
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-    box.querySelector('[data-x=go]').onclick = go;
-    box.querySelector('[data-x=no]').onclick = closeModal;
+    const hid = hiddenIdx();
+    if (!hid.length) return completeLevel();                 // every letter already showing
+    const prev = session.solve || { draft: {} };
+    session.solve = { active: true, draft: prev.draft || {}, sel: hid.find(i => !prev.draft[i]) ?? hid[0] };
+    if (session.view !== 'board') toBoard();
+    $('.board-view').classList.add('solving'); $('#solveUI').hidden = false;
+    $('#solveMsg').textContent = 'Tap a tile, then tap a letter.';
+    renderKB(); renderPhrase(); save();
+    if (window.Tutorial) Tutorial.notify('solveOpen');
   }
+  function closeSolve() {
+    if (session && session.solve) session.solve.active = false;   // draft is kept for next time
+    $('.board-view').classList.remove('solving'); $('#solveUI').hidden = true;
+    if (session) { renderPhrase(); save(); }
+  }
+  function renderKB() {
+    const ph = session.phrase;
+    $('#kb').innerHTML = KB_ROWS.map((row, r) => `<div class="kb-row">${row.split('').map(l => {
+      const cls = ph.revealed.includes(l) ? 'shown' : ph.eliminated.includes(l) ? 'out' : '';
+      return `<button data-k="${l}" class="${cls}" ${cls ? 'disabled' : ''} aria-label="${l}">${l}</button>`;
+    }).join('')}${r === 2 ? '<button data-k="BACK" class="wide" aria-label="Delete">⌫</button>' : ''}</div>`).join('');
+  }
+  function solveType(l) {
+    const sv = session.solve, hid = hiddenIdx();
+    if (session.phrase.revealed.includes(l) || session.phrase.eliminated.includes(l)) return;
+    sv.draft[sv.sel] = l; SFX('place');
+    const after = hid.slice(hid.indexOf(sv.sel) + 1).concat(hid.slice(0, hid.indexOf(sv.sel) + 1));
+    sv.sel = after.find(i => !sv.draft[i]) ?? hid[Math.min(hid.indexOf(sv.sel) + 1, hid.length - 1)];
+    $('#solveMsg').textContent = hid.every(i => sv.draft[i]) ? 'All filled in — tap Check Answer.' : '\u00a0';
+    renderPhrase(); save();
+  }
+  function solveBack() {
+    const sv = session.solve, hid = hiddenIdx();
+    if (sv.draft[sv.sel]) delete sv.draft[sv.sel];
+    else { const k = hid.indexOf(sv.sel); if (k > 0) { sv.sel = hid[k - 1]; delete sv.draft[sv.sel]; } }
+    SFX('flip'); renderPhrase(); save();
+  }
+  function solveMove(dir) {
+    const sv = session.solve, hid = hiddenIdx(), k = hid.indexOf(sv.sel);
+    sv.sel = hid[Math.max(0, Math.min(hid.length - 1, k + dir))]; renderPhrase();
+  }
+  function solveCheck() {
+    const sv = session.solve, ph = levelCfg().phrase, hid = hiddenIdx();
+    const empty = hid.filter(i => !sv.draft[i]);
+    if (empty.length) {
+      $('#solveMsg').textContent = `Fill in ${empty.length === 1 ? 'the last tile' : 'all ' + empty.length + ' empty tiles'} first.`;
+      empty.forEach(i => { const t = $(`#phrase .tile[data-i="${i}"]`); if (t) { t.classList.remove('empty-flash'); void t.offsetWidth; t.classList.add('empty-flash'); } });
+      SFX('thud'); return;
+    }
+    const guess = ph.split('').map((ch, i) => (ch === ' ' || session.phrase.revealed.includes(ch) ? ch : sv.draft[i])).join('');
+    if (P.isCorrect(guess, ph)) { session.solve = null; $('.board-view').classList.remove('solving'); $('#solveUI').hidden = true; completeLevel(); return; }
+    session.wrongGuesses++; SFX('miss');
+    const host = $('#phrase'); host.classList.remove('wrong'); void host.offsetWidth; host.classList.add('wrong');
+    $('#solveMsg').textContent = "Not quite! Change some letters, or win another deal for more.";
+    save();
+  }
+  $('#kb').addEventListener('click', e => {
+    const b = e.target.closest('[data-k]'); if (!b || b.disabled || !solving()) return;
+    b.dataset.k === 'BACK' ? solveBack() : solveType(b.dataset.k);
+  });
+  $('#phrase').addEventListener('click', e => {
+    const t = e.target.closest('.tile.fill'); if (!t || !solving()) return;
+    session.solve.sel = +t.dataset.i; SFX('flip'); renderPhrase();
+  });
 
   function completeLevel() {
     stopAuto();
@@ -861,6 +922,7 @@
       toboard: toBoard, tosol: toSol, solve: openSolve, hint: doHint, undo: doUndo,
       usejoker: useHeldJoker,
       claim: openReward, nextdeal: () => nextDeal(),
+      solvecancel: closeSolve, solvecheck: () => solving() && solveCheck(),
       stucknew: () => { $('#stuckPanel').hidden = true; nextDeal({ free: true }); toast('Free new deal — your phrase progress is kept.'); },
       // After the panel is dismissed it stays away for this deal; Hint brings it back and Settings > New Deal stays free.
       stuckundo: () => { $('#stuckPanel').hidden = true; session.stuckDismissed = true; doUndo(); toast('Undid a move. New Deal in Settings is free while this deal is stuck.', 3200); },
@@ -868,6 +930,14 @@
     }[a] || (() => {}))();
   });
   document.addEventListener('keydown', e => {
+    if (solving() && $('#modal').hidden && $('#game').classList.contains('active') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const k = e.key;
+      if (/^[a-z]$/i.test(k)) { e.preventDefault(); return solveType(k.toUpperCase()); }
+      if (k === 'Backspace') { e.preventDefault(); return solveBack(); }
+      if (k === 'Enter') { e.preventDefault(); return solveCheck(); }
+      if (k === 'Escape') return closeSolve();
+      if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); return solveMove(k === 'ArrowLeft' ? -1 : 1); }
+    }
     if (e.key === 'Escape' && !$('#modal').hidden && ['info', 'shop', 'settings', 'scores', 'confirm', 'picker'].includes(modalKind)) closeModal();
     if ((e.ctrlKey || e.metaKey) && e.key === 'z' && $('#game').classList.contains('active') && $('#modal').hidden) { e.preventDefault(); doUndo(); }
   });

@@ -1,6 +1,7 @@
 /* SoliSolve — game controller: screens, rendering, input, rewards, scoring, shop. */
 (function () {
   const SFX = (n, d) => window.Sound && window.Sound.play(n, d);
+  const TUT = e => window.Tutorial && window.Tutorial.notify(e);
   const V = window.Solver;
   const C = window.SS_CONFIG, S = window.Solitaire, P = window.Phrase, Cards = window.Cards, Store = window.Store;
   const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
@@ -160,6 +161,7 @@
           <p>Your free hint and the free new deal when you're stuck still help.</p><div class="actions"><button class="btn btn-green" data-x="ok">Let's Go</button></div>`, { kind: 'info' })
           .querySelector('[data-x=ok]').onclick = closeModal;
       } else toast(`Level ${n} · ${C.difficultyLabel(C.difficultyFor(n))}`);
+      if (window.Tutorial && profile.tutorial && !profile.tutorial.done && (n === 1 || profile.tutorial.stage === 'intro')) setTimeout(() => Tutorial.start(), 900);
     } finally { starting = false; }
   }
   function freshDeal(d) {
@@ -338,7 +340,7 @@
 
   function tapMove(src, ids) {
     const g = session.sol, dst = S.bestDestination(g, src);
-    if (dst && S.move(g, src, dst)) { SFX(dst.type === 'foundation' ? 'foundation' : 'place'); return afterMove(); }
+    if (dst && S.move(g, src, dst)) { SFX(dst.type === 'foundation' ? 'foundation' : 'place'); TUT('move'); return afterMove(); }
     shake(ids);
   }
   function dropMove(d) {
@@ -350,7 +352,7 @@
     cands.sort((a, b) => a.dist - b.dist);
     for (const c of cands) {
       if (c.dist > L.cw * 1.1) break;
-      if (S.move(g, d.src, c.dst)) { SFX(c.dst.type === 'foundation' ? 'foundation' : 'place'); return afterMove(); }
+      if (S.move(g, d.src, c.dst)) { SFX(c.dst.type === 'foundation' ? 'foundation' : 'place'); TUT('move'); return afterMove(); }
     }
     SFX('thud'); render();
   }
@@ -361,7 +363,7 @@
   function doDraw() {
     if (!session || session.dealWon || autoTimer) return;
     const recycling = !session.sol.stock.length;
-    if (S.drawStock(session.sol)) { SFX(recycling ? 'recycle' : 'draw'); return afterMove(); }
+    if (S.drawStock(session.sol)) { SFX(recycling ? 'recycle' : 'draw'); TUT('draw'); return afterMove(); }
     if (!session.sol.stock.length && session.sol.waste.length) toast('No passes left through the stock on this level (Draw 3).');
   }
   function afterMove() {
@@ -437,7 +439,7 @@
       el.onclick = () => chooseReward(ch, el, els);
       return el;
     });
-    SFX('deal');
+    SFX('deal'); TUT('rewardOpen');
     requestAnimationFrame(() => requestAnimationFrame(() => els.forEach((el, i) => {
       el.style.transitionDelay = i * 90 + 'ms'; el.classList.remove('dealing');
       el.style.transform = `rotate(var(--rot)) translateY(${Math.abs(parseFloat(el.style.getPropertyValue('--rot'))) * 1.2}px)`;
@@ -448,7 +450,7 @@
   function chooseReward(choice, el, els) {
     if (el.classList.contains('locked')) return;
     els.forEach(e => e.classList.add('locked'));
-    session.pendingRewards--; session.rewardSeq++; session.pendingJoker = false;
+    session.pendingRewards--; session.rewardSeq++; session.pendingJoker = false; TUT('rewardPicked');
     el.style.transform = 'translateY(-14px) scale(1.06)';
     el.classList.add('flipped', 'chosen');
     els.forEach(e => { if (e !== el) e.classList.add('dim'); });
@@ -475,7 +477,8 @@
     const acts = $('#racts'); if (!acts) return;
     acts.innerHTML = `<button class="btn btn-green" data-x="board">View Phrase Board</button><button class="btn btn-purple" data-x="deal">Deal Next Game</button>`;
     acts.querySelector('[data-x=board]').onclick = () => { closeModal(); showDealWon(); toBoard(); };
-    acts.querySelector('[data-x=deal]').onclick = () => { closeModal(); nextDeal(); };
+    acts.querySelector('[data-x=deal]').onclick = () => { closeModal(); TUT('dealNext'); nextDeal(); };
+    TUT('rewardActions');
   }
   /** Joker effect: reveal one random correct, unrevealed, non-eliminated letter. No choice, no list. */
   function useJoker() {
@@ -519,7 +522,7 @@
   /* ---------------- views ---------------- */
   function toBoard() {
     if (!session) return;
-    session.view = 'board'; track.classList.add('show-board');
+    session.view = 'board'; track.classList.add('show-board'); TUT('boardShown');
     renderPhrase();
     if (session.pendingAnim) { const a = session.pendingAnim; session.pendingAnim = null; save(); setTimeout(() => renderPhrase(a), 380); }
   }
@@ -851,12 +854,14 @@
       ${inGame && profile.settings.testMode ? `<div class="setting-row"><span>Win this deal instantly (test)</span><button class="btn btn-green" data-x="win">Instant Win</button></div>
       <div class="setting-row"><span>Replay a deal (test)<br><input type="text" id="replayId" placeholder="1-U-123456789" style="margin-top:6px;font-size:16px;padding:8px;width:100%"></span><button class="btn btn-green" data-x="replay">Load</button></div>` : ''}
       <div class="setting-row"><span>How to play</span><button class="btn btn-purple" data-x="howto">Open</button></div>
+      <div class="setting-row"><span>Replay the tutorial<br><small style="opacity:.75">The guided tips show again${inGame ? ' right now' : ' in your next level'}</small></span><button class="btn btn-purple" data-x="tutorial">Replay</button></div>
       <div class="setting-row"><span>Reset all progress<br><small style="opacity:.75">Coins, levels, scores and purchases</small></span><button class="btn btn-purple" data-x="reset">Reset</button></div>
       <div class="actions">${inGame ? '<button class="btn btn-purple" data-x="menu">Main Menu</button>' : ''}<button class="btn btn-green" data-x="close">Close</button></div>`, { kind: 'settings' });
     const on = (k, f) => { const b = box.querySelector(`[data-x=${k}]`); if (b) b.onclick = f; };
     on('close', closeModal);
     on('menu', () => { closeModal(); show('menu'); });
     on('howto', openHowTo);
+    on('tutorial', () => { Tutorial.replay(); closeModal(); if (inGame) { toSol(); setTimeout(() => Tutorial.start(), 300); } else toast('The tutorial will play when you start a level.'); });
     const setDraw = d => {
       if (profile.settings.draw === d) return;
       profile.settings.draw = d; Store.save(profile);
@@ -887,7 +892,7 @@
       <li><b>Win a deal → choose a card.</b> Three face-down cards appear: two hold letters in the hidden phrase, one doesn't. Pick one to reveal its letter.</li>
       <li><b>Win fast</b> (under ${Math.round(C.jokerThreshold(1) / 60)} minutes) to earn a <b>Joker</b>. The Joker always reveals a letter that's in the phrase, picked at random.</li>
       <li>Swipe over to the <b>Phrase Board</b> any time. Your cards stay exactly where you left them.</li>
-      <li><b>Solve the phrase</b> whenever you think you know it. Fewer deals, more hidden tiles and faster solves mean more stars, coins and points.</li>
+      <li><b>Solve the phrase</b> whenever you think you know it: tap <b>Solve Phrase</b>, tap a tile, then tap letters to fill it in. Fewer deals, more hidden tiles and faster solves mean more stars, coins and points.</li>
       <li>Every deal can be won. Levels are marked <b>Easy</b>, <b>Medium</b> or <b>Hard</b>. Your first <b>Hint</b> on each deal is free, and if a deal gets stuck you get a free new one.</li>
       <li>Spend coins in the <b>Shop</b> on letters, clues, hints and new tables and card backs.</li></ol>
       <div class="actions"><button class="btn btn-green" data-x="ok">Got it</button></div>`, { kind: 'info' }).querySelector('[data-x=ok]').onclick = closeModal;
@@ -917,7 +922,7 @@
     ({
       play: () => show('levels'),
       continue: () => { if (session) { track.classList.toggle('show-board', session.view === 'board'); show('game'); } },
-      menu: () => show('menu'),
+      menu: () => { window.Tutorial && Tutorial.hide(); show('menu'); },
       howto: openHowTo, shop: () => openShop(), scores: () => openScores(), settings: openSettings,
       toboard: toBoard, tosol: toSol, solve: openSolve, hint: doHint, undo: doUndo,
       usejoker: useHeldJoker,
@@ -959,6 +964,7 @@
   /* ---------------- boot ---------------- */
   $('#menuAce').innerHTML = Cards.faceHTML({ suit: 'H', rank: 1 });
   window.Sound && window.Sound.setEnabled(profile.settings.sound);
+  window.Tutorial && Tutorial.init({ profile: () => profile, save: () => Store.save(profile) });
   applyCosmetics(); show('menu');
   window.__solisolve = { get session() { return session; }, get profile() { return profile; } }; // for testing in the console
 })();

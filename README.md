@@ -34,6 +34,11 @@ Open `index.html` in a browser, or run `python3 -m http.server` in this folder a
 | `assets/` | Approved card back and Joker art (cropped from the supplied concept) |
 | `tests/engine.test.js` | `node tests/engine.test.js` — engine and reward-rule tests |
 
+## First game & solving
+- New players get a guided first game (`js/tutorial.js`): tips point at the real controls and wait for a real move,
+  draw and card pick, then walk through the Phrase Board. Skippable; replay from Settings. Players with existing progress skip it.
+- Solving is tap-to-fill: tap a hidden tile, tap a letter (revealed/eliminated letters are greyed out). Desktop keyboard works too.
+
 ## Deals are always winnable
 Every deal is checked before it is dealt (`js/dealgen.js`, run in the background by `js/dealworker.js`):
 **Easy** levels 1–10 (a simple no-tricks player wins it), **Medium** from 11 (a player looking a few moves ahead wins it),

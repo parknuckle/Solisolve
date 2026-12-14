@@ -18,6 +18,7 @@
       owned: { tables: ['emerald'], backs: ['solisolve'] },
       selected: { table: 'emerald', back: 'solisolve' },
       settings: { testMode: false, deckRight: true, draw: 1, sound: true },
+      tutorial: { done: false, stage: 'intro' },   // guided first game
       dealLog: [],   // last 50 deals: { id, level, result, moves, seconds, at } — for reproducing problem games
     };
   }
@@ -46,6 +47,10 @@
     out.byMode = { draw1: { ...modeData(), ...(p.byMode && p.byMode.draw1) }, draw3: { ...modeData(), ...(p.byMode && p.byMode.draw3) } };
     for (const k of ['draw1', 'draw3']) out.byMode[k].records = { ...modeRecords(), ...out.byMode[k].records };
     if (out.settings.draw !== 3) out.settings.draw = 1;
+    if (!p.tutorial) {   // players who already have progress don't get the first-game tutorial
+      const played = Object.keys(out.byMode.draw1.levels).length + Object.keys(out.byMode.draw3.levels).length > 0 || out.unlocked > 1;
+      out.tutorial = { done: played, stage: played ? 'done' : 'intro' };
+    }
     return out;
   }
   // Saves made before levels had ids only ever contained these five levels.

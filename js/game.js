@@ -92,9 +92,10 @@
     grid.innerHTML = C.levels.map(lv => {
       const rec = levelRec(lv), locked = lv.n > profile.unlocked;
       const stars = rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : '☆☆☆';
-      return `<button class="level-card${locked ? ' locked' : ''}" data-level="${lv.n}" ${locked ? 'disabled' : ''}>
+      const hard = C.difficultyFor(lv) === 'hard';
+      return `<button class="level-card${locked ? ' locked' : ''}${hard ? ' is-hard' : ''}" data-level="${lv.n}" ${locked ? 'disabled' : ''}>
         <span class="ln">${locked ? '🔒&#xFE0E;' : lv.n}</span><span class="lc">${lv.category}</span><span class="le">${lv.environment}</span>
-        <span class="diff diff-${C.difficultyFor(lv)}">${C.difficultyLabel(C.difficultyFor(lv))}</span>
+        <span class="diff diff-${C.difficultyFor(lv)}">${hard ? '★ HARD' : C.difficultyLabel(C.difficultyFor(lv))}</span>
         <span class="ls">${stars}</span><span class="lb">${rec ? 'Best ' + rec.bestScore.toLocaleString() : (session && session.level === lv.n ? 'In progress' : '&nbsp;')}</span></button>`;
     }).join('') + `<div class="level-card soon"><span class="ln">${C.levels.length + 1}+</span><span class="lc">More levels</span><span class="le">Coming soon</span></div>`;
   }
@@ -154,7 +155,11 @@
       track.classList.remove('show-board');
       show('game');
       save(); checkStuck();
-      toast(`Level ${n} · ${C.difficultyLabel(C.difficultyFor(n))}`);
+      if (C.difficultyFor(n) === 'hard') {
+        openModal(`<h2>★ Hard Level ★</h2><p>Level ${n} deals a tougher game of solitaire. It can always be won, but it takes some careful play.</p>
+          <p>Your free hint and the free new deal when you're stuck still help.</p><div class="actions"><button class="btn btn-green" data-x="ok">Let's Go</button></div>`, { kind: 'info' })
+          .querySelector('[data-x=ok]').onclick = closeModal;
+      } else toast(`Level ${n} · ${C.difficultyLabel(C.difficultyFor(n))}`);
     } finally { starting = false; }
   }
   function freshDeal(d) {
@@ -533,6 +538,7 @@
     const lv = levelCfg();
     $$('[data-level-label]').forEach(e => (e.textContent = 'Level ' + lv.n));
     $$('[data-draw]').forEach(e => (e.textContent = 'Draw ' + session.sol.draw));
+    $('#chipHard').hidden = C.difficultyFor(lv) !== 'hard';
     $$('[data-category]').forEach(e => (e.textContent = lv.category.toUpperCase()));
     $$('[data-env]').forEach(e => (e.textContent = lv.environment));
     $('#timer').textContent = fmt(session.roundSeconds);
@@ -541,6 +547,7 @@
     $('#winsUsed').textContent = session.wins;
     $('#jokerCount').textContent = session.jokers;
     $('#difficulty').textContent = C.difficultyLabel(C.difficultyFor(lv));
+    $('#difficulty').className = 'diff-text-' + C.difficultyFor(lv);
     requestAnimationFrame(() => { fitText($('.category-banner strong'), 12); fitText($('.sol-view .chip-cat'), 9); fitText($('.sol-view .level-chip'), 9); });
     const jb = $('#useJokerBtn'); jb.disabled = session.jokers <= 0;
     jb.innerHTML = `Use Joker${session.jokers > 1 ? ' ×' + session.jokers : ''}<small>(Reveals a Letter)</small>`;

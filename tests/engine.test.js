@@ -88,9 +88,10 @@ t('reveal shows every occurrence', () => {
 t('easySeed always returns a deal the greedy player wins', () => {
   for (let i = 0; i < 25; i++) { const seed = S.easySeed(i * 99991 + 3, { draw: 1 }); assert.ok(S.greedyWins(seed, { draw: 1 })); }
 });
-t('difficulty schedule: Easy 1-10, Medium 11-19, Hard mixed in from 20', () => {
-  assert.deepStrictEqual([1, 8, 10, 11, 19, 20, 21, 22, 23, 24, 27].map(l => C.difficultyFor(l)),
-    ['easy', 'easy', 'easy', 'medium', 'medium', 'medium', 'medium', 'medium', 'hard', 'medium', 'hard']);
+t('difficulty schedule: Easy 1-10, then Medium with Hard at 30, 40, 50...', () => {
+  assert.deepStrictEqual([1, 8, 10, 11, 19, 20, 23, 27, 29, 30, 31, 39, 40, 50].map(l => C.difficultyFor(l)),
+    ['easy', 'easy', 'easy', 'medium', 'medium', 'medium', 'medium', 'medium', 'medium', 'hard', 'medium', 'medium', 'hard', 'hard']);
+  [1, 21, 31, 99].forEach(l => assert.strictEqual(C.tierFor(l).choices, 3, '3 reward cards on every level'));
   assert.strictEqual(C.difficultyFor({ n: 3, difficulty: 'hard' }), 'hard', 'per-level override');
   C.tiers.forEach(tr => assert.strictEqual(tr.redeals, undefined, 'pass limits are Draw 3 only (draw3Redeals)'));
 });
@@ -172,11 +173,12 @@ t('[brief 9] the original five levels are unchanged and playable, in order', () 
   orig.forEach(([id, cat, ph], i) => { const lv = C.levels[i]; assert.deepStrictEqual([lv.id, lv.category, lv.phrase, lv.n], [id, cat, ph, i + 1]); });
   assert.strictEqual(C.levels[0].par, 3); assert.strictEqual(C.levels[1].par, 4);
 });
-t('library: 15 valid levels with unique ids, none skipped', () => {
+t('library: 30 valid levels with unique ids, none skipped', () => {
   const warns = []; const built = LV.build(LV.DATA, P, w => warns.push(w));
-  assert.strictEqual(built.length, 15); assert.deepStrictEqual(warns, []);
-  assert.strictEqual(new Set(built.map(l => l.id)).size, 15);
-  assert.deepStrictEqual(built.slice(5).map(l => l.phrase), ['HOT COCOA', 'SLEEPY KITTEN', 'MOVIE NIGHT', 'HOME RUN', 'CITY LIGHTS', 'PICNIC BASKET', 'SHOOTING STAR', 'ROCK AND ROLL', 'PACK YOUR BAGS', 'FIREWORKS SHOW']);
+  assert.strictEqual(built.length, 30); assert.deepStrictEqual(warns, []);
+  assert.strictEqual(new Set(built.map(l => l.id)).size, 30);
+  assert.strictEqual(built[29].phrase, 'BIRTHDAY WISHES');
+  assert.deepStrictEqual(built.slice(5, 15).map(l => l.phrase), ['HOT COCOA', 'SLEEPY KITTEN', 'MOVIE NIGHT', 'HOME RUN', 'CITY LIGHTS', 'PICNIC BASKET', 'SHOOTING STAR', 'ROCK AND ROLL', 'PACK YOUR BAGS', 'FIREWORKS SHOW']);
 });
 t('validator rejects bad levels and keeps the rest playable', () => {
   const bad = [

@@ -32,6 +32,22 @@
     { id: 'L013', category: 'Music',         phrase: 'ROCK AND ROLL',  environment: 'Concert Stage', clue: 'Elvis was crowned its king.' },
     { id: 'L014', category: 'Travel',        phrase: 'PACK YOUR BAGS', environment: 'Airport',       clue: 'What you do the night before a trip.' },
     { id: 'L015', category: 'Celebrations',  phrase: 'FIREWORKS SHOW', environment: 'Summer Night',  clue: 'A booming, colorful finale in the sky.' },
+    // ---- Levels 16–30 (approved 2026-12-13) ----
+    { id: 'L016', category: 'Food & Drink',  phrase: 'CHOCOLATE CAKE',   environment: 'Bakery',           clue: 'A rich dessert with frosting and candles.' },
+    { id: 'L017', category: 'Animals',       phrase: 'PLAYFUL PUPPY',    environment: 'Backyard',         clue: 'A young dog that loves to fetch.' },
+    { id: 'L018', category: 'Weather',       phrase: 'RAINY AFTERNOON',  environment: 'Front Porch',      clue: 'Perfect for a nap while drops tap the window.' },
+    { id: 'L019', category: 'Sports',        phrase: 'SLAM DUNK',        environment: 'Basketball Court', clue: 'Two points, straight down through the hoop.' },
+    { id: 'L020', category: 'Places',        phrase: 'COUNTRY ROAD',     environment: 'Rolling Hills',    clue: 'A quiet lane past farms and fields.' },
+    { id: 'L021', category: 'Music',         phrase: 'FRONT ROW SEATS',  environment: 'Concert Hall',     clue: 'The closest you can get to the stage.' },
+    { id: 'L022', category: 'Nature',        phrase: 'MOUNTAIN STREAM',  environment: 'Pine Forest',      clue: 'Cold, clear water tumbling over rocks.' },
+    { id: 'L023', category: 'Holidays',      phrase: 'CANDY CANE',       environment: 'Winter Village',   clue: 'A striped peppermint treat hung on the tree.' },
+    { id: 'L024', category: 'Travel',        phrase: 'SCENIC ROUTE',     environment: 'Coastal Highway',  clue: 'The long way, but with the best views.' },
+    { id: 'L025', category: 'Entertainment', phrase: 'GAME NIGHT',       environment: 'Family Room',      clue: 'Board games, cards and snacks with friends.' },
+    { id: 'L026', category: 'Food & Drink',  phrase: 'FRESH LEMONADE',   environment: 'Summer Porch',     clue: 'A sweet and sour drink on a hot day.' },
+    { id: 'L027', category: 'Space',         phrase: 'FULL MOON',        environment: 'Night Sky',        clue: 'When its whole round face lights up the night.' },
+    { id: 'L028', category: 'Outdoors',      phrase: 'CAMPFIRE STORIES', environment: 'Campground',       clue: 'Spooky tales told around the flames.' },
+    { id: 'L029', category: 'Animals',       phrase: 'WISE OLD OWL',     environment: 'Forest at Night',  clue: 'A bird famous for being smart.' },
+    { id: 'L030', category: 'Celebrations',  phrase: 'BIRTHDAY WISHES',  environment: 'Party Room',       clue: 'Made right before blowing out the candles.' },
   ];
 
   const DEFAULTS = { par: 4, speedTarget: 1200, environment: '', clue: '' };

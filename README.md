@@ -7,7 +7,7 @@ Plain HTML/CSS/JS — no build step, no dependencies. Works on GitHub Pages: jus
 ## Play locally
 Open `index.html` in a browser, or run `python3 -m http.server` in this folder and visit http://localhost:8000.
 
-## What's in the game (levels 1–15)
+## What's in the game (levels 1–30)
 - Opening screen, level select, How to Play, Shop, High Scores, Settings
 - Klondike, Draw 1, unlimited redeals, undo, hints, auto-finish, win detection
 - Drag **or tap** cards (tap sends a card to its best spot). Mouse and touch.
@@ -36,8 +36,10 @@ Open `index.html` in a browser, or run `python3 -m http.server` in this folder a
 
 ## Deals are always winnable
 Every deal is checked before it is dealt (`js/dealgen.js`, run in the background by `js/dealworker.js`):
-**Easy** levels 1–10 (a simple no-tricks player wins it), **Medium** 11–19 (a player looking a few moves ahead wins it),
-from 20 mostly Medium with every 4th level **Hard** (the full search in `js/solver.js` proves a win).
+**Easy** levels 1–10 (a simple no-tricks player wins it), **Medium** from 11 (a player looking a few moves ahead wins it),
+with a **Hard** level (the full search in `js/solver.js` proves a win) slipped in at 30 and every 10th level after.
+Hard levels are marked on level select, with a pop-up when they start and a HARD tag on the solitaire screen.
+Every level offers 3 reward cards (two right, one wrong).
 Set by `difficulty` in `config.js`; any level can override it in `js/levels.js`. Difficulty is shown on level select and the Phrase Board.
 Draw 1 always has unlimited passes; pass limits apply to Draw 3 only. The first hint on each deal is free.
 Hints look ahead for real progress; a stuck deal gets a free redeal. Deal IDs (Settings) reproduce any deal.

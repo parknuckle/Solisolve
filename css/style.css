@@ -87,6 +87,11 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .diff-easy { color: #9ff0c4; border-color: #4fbf86; background: rgba(34,147,95,.25); }
 .diff-medium { color: var(--gold-300); border-color: var(--gold-500); background: rgba(224,176,74,.18); }
 .diff-hard { color: #ffb3bb; border-color: #d0505e; background: rgba(179,20,31,.25); }
+.level-card.is-hard { border-color: #e0606c; box-shadow: 0 0 0 2px rgba(224,96,108,.35), 0 0 18px rgba(224,96,108,.45), 0 6px 16px rgba(0,0,0,.4);
+  background: radial-gradient(ellipse at 50% 0%, #7a2a52, #3a0d2a); }
+.level-card.is-hard .diff { font-weight: 700; }
+.chip-hard { margin-left: 6px; padding: 0 6px; border-radius: 6px; background: #b3141f; color: #fff; font-size: .85em; letter-spacing: .06em; }
+.diff-text-hard { color: #ff9aa5 !important; }
 .level-card .ls { color: var(--gold-400); font-size: 20px; letter-spacing: 2px; }
 .level-card .lb { font-size: 12px; opacity: .85; }
 .level-card.locked { filter: grayscale(.85) brightness(.6); cursor: not-allowed; }

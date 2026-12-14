@@ -7,10 +7,11 @@
     // Draw 1 / Draw 3 is the PLAYER's choice (Settings) and is never changed by level.
     // Draw 1 always has unlimited passes through the stock. Pass limits below apply to Draw 3 only.
     tiers: [
+      // choices: reward cards per win (3 = two right + one wrong). Kept at 3 on every level by design.
       { from: 1,  to: 10,       draw3Redeals: Infinity, choices: 3 },
       { from: 11, to: 20,       draw3Redeals: 3,        choices: 3 },
-      { from: 21, to: 30,       draw3Redeals: 3,        choices: 2 },
-      { from: 31, to: Infinity, draw3Redeals: 1,        choices: 2 },
+      { from: 21, to: 30,       draw3Redeals: 3,        choices: 3 },
+      { from: 31, to: Infinity, draw3Redeals: 1,        choices: 3 },
     ],
 
     // Deal difficulty. Every deal is checked winnable before it is dealt (js/dealgen.js):
@@ -18,7 +19,9 @@
     //   Medium = a player looking a few moves ahead wins it
     //   Hard   = the full search proves a win exists (needs real skill)
     // A level in js/levels.js can override with  difficulty: 'easy' | 'medium' | 'hard'.
-    difficulty: { easyThrough: 10, mediumThrough: 19, hardEvery: 4 },   // from level 20: every 4th level is Hard, the rest Medium
+    // The word puzzle is the point, so Hard is a rare spice: Easy 1-10, Medium after that,
+    // and a Hard level slipped in at level 30 and every 10th level after (40, 50, ...).
+    difficulty: { easyThrough: 10, firstHard: 30, hardEvery: 10 },
 
     freeHintsPerDeal: 1,
 
@@ -85,8 +88,7 @@
     if (lv && lv.difficulty) return lv.difficulty;
     const n = typeof level === 'object' ? level.n : level, d = CONFIG.difficulty;
     if (n <= d.easyThrough) return 'easy';
-    if (n <= d.mediumThrough) return 'medium';
-    return (n - d.mediumThrough) % d.hardEvery === 0 ? 'hard' : 'medium';   // 20,21,22 medium, 23 hard, ...
+    return n >= d.firstHard && (n - d.firstHard) % d.hardEvery === 0 ? 'hard' : 'medium';
   };
   CONFIG.difficultyLabel = q => ({ easy: 'Easy', medium: 'Medium', hard: 'Hard' }[q] || q);
   CONFIG.jokerThreshold = function (level) {

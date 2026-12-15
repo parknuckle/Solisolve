@@ -48,6 +48,22 @@
     { id: 'L028', category: 'Outdoors',      phrase: 'CAMPFIRE STORIES', environment: 'Campground',       clue: 'Spooky tales told around the flames.' },
     { id: 'L029', category: 'Animals',       phrase: 'WISE OLD OWL',     environment: 'Forest at Night',  clue: 'A bird famous for being smart.' },
     { id: 'L030', category: 'Celebrations',  phrase: 'BIRTHDAY WISHES',  environment: 'Party Room',       clue: 'Made right before blowing out the candles.' },
+    // ---- Levels 31–45 (added 2026-12-15) ----
+    { id: 'L031', category: 'Food & Drink',  phrase: 'PANCAKE BREAKFAST', environment: 'Diner',            clue: 'The first meal of the day, stacked high with syrup.' },
+    { id: 'L032', category: 'Animals',       phrase: 'BUSY BUMBLEBEE',    environment: 'Flower Garden',    clue: 'A fuzzy, buzzing flower visitor that never stops working.' },
+    { id: 'L033', category: 'Jobs',          phrase: 'LIGHTHOUSE KEEPER', environment: 'Rocky Coast',      clue: 'The person who keeps the light burning for passing ships.' },
+    { id: 'L034', category: 'Nature',        phrase: 'AUTUMN LEAVES',     environment: 'Maple Grove',      clue: 'Red and gold, they crunch under your feet in the fall.' },
+    { id: 'L035', category: 'Sports',        phrase: 'HOLE IN ONE',       environment: 'Golf Course',      clue: "A golfer's dream shot." },
+    { id: 'L036', category: 'Entertainment', phrase: 'MAGIC SHOW',        environment: 'Theater',          clue: 'Rabbits, top hats and disappearing coins on stage.' },
+    { id: 'L037', category: 'Travel',        phrase: 'PASSPORT STAMP',    environment: 'Customs Hall',     clue: 'Proof that you visited another country.' },
+    { id: 'L038', category: 'Weather',       phrase: 'SNOW DAY',          environment: 'Snowy Street',     clue: 'When school is canceled because of the weather.' },
+    { id: 'L039', category: 'Music',         phrase: 'SING ALONG',        environment: 'Karaoke Night',    clue: 'When everyone joins in on the song.' },
+    { id: 'L040', category: 'Space',         phrase: 'SOLAR ECLIPSE',     environment: 'Observatory',      clue: 'When the moon blocks out the sun.' },
+    { id: 'L041', category: 'Hobbies',       phrase: 'JIGSAW PUZZLE',     environment: 'Cozy Den',         clue: 'Hundreds of pieces that fit together into one picture.' },
+    { id: 'L042', category: 'Outdoors',      phrase: 'FISHING TRIP',      environment: 'Quiet Lake',       clue: 'Rod, reel and a cooler, out on the water.' },
+    { id: 'L043', category: 'Food & Drink',  phrase: 'ICE CREAM SUNDAE',  environment: 'Ice Cream Parlor', clue: 'Scoops topped with fudge, whipped cream and a cherry.' },
+    { id: 'L044', category: 'Holidays',      phrase: 'TRICK OR TREAT',    environment: 'Haunted Street',   clue: 'What kids say at the door on Halloween.' },
+    { id: 'L045', category: 'Celebrations',  phrase: 'WEDDING BELLS',     environment: 'Chapel',           clue: 'They ring when the happy couple says I do.' },
   ];
 
   const DEFAULTS = { par: 4, speedTarget: 1200, environment: '', clue: '' };

@@ -7,7 +7,7 @@ Plain HTML/CSS/JS — no build step, no dependencies. Works on GitHub Pages: jus
 ## Play locally
 Open `index.html` in a browser, or run `python3 -m http.server` in this folder and visit http://localhost:8000.
 
-## What's in the game (levels 1–30)
+## What's in the game (levels 1–45)
 - Opening screen, level select, How to Play, Shop, High Scores, Settings
 - Klondike, Draw 1, unlimited redeals, undo, hints, auto-finish, win detection
 - Drag **or tap** cards (tap sends a card to its best spot). Mouse and touch.

@@ -107,7 +107,7 @@ t('[brief 1] Joker reveals a valid random phrase letter, every occurrence', () =
 });
 t('[brief 2] Joker never reveals eliminated or already revealed letters; null when none left', () => {
   for (const lv of C.levels) for (let seed = 0; seed < 50; seed++) {
-    const st = { revealed: [], eliminated: ['Q', 'X', 'J'] };
+    const st = { revealed: [], eliminated: ['Q', 'X', 'J'].filter(x => !P.lettersIn(lv.phrase).includes(x)) };   // only letters truly not in the phrase can be eliminated
     let l, guard = 0;
     while ((l = P.jokerLetter(lv.phrase, st.revealed, st.eliminated, seed * 13 + guard)) && guard++ < 30) {
       assert.ok(!st.revealed.includes(l) && !st.eliminated.includes(l) && P.lettersIn(lv.phrase).includes(l));
@@ -173,10 +173,11 @@ t('[brief 9] the original five levels are unchanged and playable, in order', () 
   orig.forEach(([id, cat, ph], i) => { const lv = C.levels[i]; assert.deepStrictEqual([lv.id, lv.category, lv.phrase, lv.n], [id, cat, ph, i + 1]); });
   assert.strictEqual(C.levels[0].par, 3); assert.strictEqual(C.levels[1].par, 4);
 });
-t('library: 30 valid levels with unique ids, none skipped', () => {
+t('library: 45 valid levels with unique ids, none skipped', () => {
   const warns = []; const built = LV.build(LV.DATA, P, w => warns.push(w));
-  assert.strictEqual(built.length, 30); assert.deepStrictEqual(warns, []);
-  assert.strictEqual(new Set(built.map(l => l.id)).size, 30);
+  assert.strictEqual(built.length, 45); assert.deepStrictEqual(warns, []);
+  assert.strictEqual(new Set(built.map(l => l.id)).size, 45);
+  assert.strictEqual(C.difficultyFor(40), 'hard'); assert.ok([31, 39, 41, 45].every(n => C.difficultyFor(n) === 'medium'));
   assert.strictEqual(built[29].phrase, 'BIRTHDAY WISHES');
   assert.deepStrictEqual(built.slice(5, 15).map(l => l.phrase), ['HOT COCOA', 'SLEEPY KITTEN', 'MOVIE NIGHT', 'HOME RUN', 'CITY LIGHTS', 'PICNIC BASKET', 'SHOOTING STAR', 'ROCK AND ROLL', 'PACK YOUR BAGS', 'FIREWORKS SHOW']);
 });

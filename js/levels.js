@@ -64,6 +64,22 @@
     { id: 'L043', category: 'Food & Drink',  phrase: 'ICE CREAM SUNDAE',  environment: 'Ice Cream Parlor', clue: 'Scoops topped with fudge, whipped cream and a cherry.' },
     { id: 'L044', category: 'Holidays',      phrase: 'TRICK OR TREAT',    environment: 'Haunted Street',   clue: 'What kids say at the door on Halloween.' },
     { id: 'L045', category: 'Celebrations',  phrase: 'WEDDING BELLS',     environment: 'Chapel',           clue: 'They ring when the happy couple says I do.' },
+
+    { id: 'L046', category: 'Nature',       phrase: 'DOUBLE RAINBOW',   environment: 'Meadow',           clue: 'Two colorful arcs appear after a shower.' },
+    { id: 'L047', category: 'Food & Drink', phrase: 'GRILLED CHEESE',   environment: 'Diner',            clue: 'A golden sandwich often served with tomato soup.' },
+    { id: 'L048', category: 'Sports',       phrase: 'PHOTO FINISH',     environment: 'Racetrack',        clue: 'The winner is too close to call with the naked eye.' },
+    { id: 'L049', category: 'Animals',      phrase: 'HERMIT CRAB',      environment: 'Tide Pool',        clue: 'It moves into a bigger shell as it grows.' },
+    { id: 'L050', category: 'Travel',       phrase: 'WINDOW SEAT',      environment: 'Airplane',         clue: 'The best spot to watch the clouds from above.' },
+    { id: 'L051', category: 'Hobbies',      phrase: 'PATCHWORK QUILT',  environment: 'Sewing Room',      clue: 'Scraps of fabric stitched into a warm bedcover.' },
+    { id: 'L052', category: 'Outdoors',     phrase: 'SKIPPING STONES',  environment: 'Lakeside',         clue: 'A flick of the wrist sends a flat rock bouncing across water.' },
+    { id: 'L053', category: 'Entertainment',phrase: 'CURTAIN CALL',     environment: 'Theater',          clue: 'The cast returns to take a bow.' },
+    { id: 'L054', category: 'Food & Drink', phrase: 'BANANA SPLIT',     environment: 'Ice Cream Parlor', clue: 'Three scoops nestled between two halves of a fruit.' },
+    { id: 'L055', category: 'Nature',       phrase: 'NORTHERN LIGHTS',  environment: 'Arctic Sky',       clue: 'Ribbons of color dance across the polar sky.' },
+    { id: 'L056', category: 'Sports',       phrase: 'HAT TRICK',        environment: 'Ice Rink',         clue: 'One hockey player scores three goals in a game.' },
+    { id: 'L057', category: 'Holidays',     phrase: 'EASTER EGG HUNT',  environment: 'Backyard',         clue: 'Children search the grass with baskets in hand.' },
+    { id: 'L058', category: 'Animals',      phrase: 'HUMPBACK WHALE',   environment: 'Open Ocean',       clue: 'A giant ocean singer known for leaping out of the water.' },
+    { id: 'L059', category: 'Travel',       phrase: 'ROAD TRIP',        environment: 'Highway',          clue: 'Load up the car and hit the highway for a vacation.' },
+    { id: 'L060', category: 'Celebrations', phrase: 'MIDNIGHT TOAST',   environment: 'Rooftop',          clue: 'Raise a glass as the new year begins.' },
   ];
 
   const DEFAULTS = { par: 4, speedTarget: 1200, environment: '', clue: '' };

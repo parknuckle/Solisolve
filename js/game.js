@@ -855,12 +855,14 @@
       <div class="setting-row"><span>Replay a deal (test)<br><input type="text" id="replayId" placeholder="1-U-123456789" style="margin-top:6px;font-size:16px;padding:8px;width:100%"></span><button class="btn btn-green" data-x="replay">Load</button></div>` : ''}
       <div class="setting-row"><span>How to play</span><button class="btn btn-purple" data-x="howto">Open</button></div>
       <div class="setting-row"><span>Replay the tutorial<br><small style="opacity:.75">The guided tips show again${inGame ? ' right now' : ' in your next level'}</small></span><button class="btn btn-purple" data-x="tutorial">Replay</button></div>
+      <div class="setting-row"><span>Backup code<br><small style="opacity:.75">Save your progress as a code, or restore it on any phone</small></span><button class="btn btn-purple" data-x="backup">Open</button></div>
       <div class="setting-row"><span>Reset all progress<br><small style="opacity:.75">Coins, levels, scores and purchases</small></span><button class="btn btn-purple" data-x="reset">Reset</button></div>
       <div class="actions">${inGame ? '<button class="btn btn-purple" data-x="menu">Main Menu</button>' : ''}<button class="btn btn-green" data-x="close">Close</button></div>`, { kind: 'settings' });
     const on = (k, f) => { const b = box.querySelector(`[data-x=${k}]`); if (b) b.onclick = f; };
     on('close', closeModal);
     on('menu', () => { closeModal(); show('menu'); });
     on('howto', openHowTo);
+    on('backup', openBackup);
     on('tutorial', () => { Tutorial.replay(); closeModal(); if (inGame) { toSol(); setTimeout(() => Tutorial.start(), 300); } else toast('The tutorial will play when you start a level.'); });
     const setDraw = d => {
       if (profile.settings.draw === d) return;
@@ -885,6 +887,34 @@
       Store.reset(); profile = Store.load(); session = null; stopAuto(); applyCosmetics(); show('menu'); toast('Progress reset.');
     }));
   }
+  function openBackup() {
+    const code = Store.exportCode(profile);
+    const box = openModal(`<h2>Backup Code</h2>
+      <p>Keep this code somewhere safe: text it to yourself or email it. It holds your levels, stars, scores and coins.</p>
+      <textarea id="myCode" readonly rows="3" style="width:100%;font-family:monospace;font-size:13px;padding:8px;border-radius:10px;border:2px solid var(--gold-500);word-break:break-all">${esc(code)}</textarea>
+      <div class="actions" style="margin-top:8px"><button class="btn btn-green" data-x="copy">Copy Code</button></div>
+      <hr style="border:0;border-top:1px solid rgba(224,176,74,.4);margin:16px 0">
+      <p><b>Restore from a code</b><br><small style="opacity:.8">Paste a code to bring progress back. It only ever adds progress — nothing you have now is lost.</small></p>
+      <textarea id="inCode" rows="3" placeholder="SOLI1-…" style="width:100%;font-family:monospace;font-size:16px;padding:8px;border-radius:10px;border:2px solid var(--gold-500)"></textarea>
+      <p class="msg" id="bmsg">&nbsp;</p>
+      <div class="actions"><button class="btn btn-purple" data-x="close">Close</button><button class="btn btn-green" data-x="restore">Restore</button></div>`, { kind: 'settings' });
+    box.querySelector('[data-x=close]').onclick = closeModal;
+    box.querySelector('[data-x=copy]').onclick = () => {
+      const ta = box.querySelector('#myCode'); ta.select();
+      try { navigator.clipboard.writeText(code).then(() => toast('Backup code copied'), () => { document.execCommand('copy'); toast('Backup code copied'); }); }
+      catch (e) { try { document.execCommand('copy'); toast('Backup code copied'); } catch (e2) { toast('Press and hold the code to copy it.'); } }
+    };
+    box.querySelector('[data-x=restore]').onclick = () => {
+      const before = profile.unlocked;
+      try { Store.applyCode(profile, box.querySelector('#inCode').value); }
+      catch (e) { box.querySelector('#bmsg').textContent = e.message; SFX('thud'); return; }
+      Store.save(profile); updateCoins(true); SFX('reward'); closeModal();
+      const top = Math.min(profile.unlocked, C.levels.length);
+      toast(profile.unlocked > before ? `Progress restored — levels 1–${top} unlocked!` : 'Progress restored.', 3500);
+      if ($('#levels').classList.contains('active')) renderLevels();
+    };
+  }
+
   function openHowTo() {
     openModal(`<h2>How to Play</h2><ol class="howto">
       <li><b>Play Klondike Solitaire.</b> Build the four foundations up by suit from Ace to King. In the columns, stack cards down in alternating colours. Only Kings go in empty columns.</li>
@@ -965,6 +995,7 @@
   $('#menuAce').innerHTML = Cards.faceHTML({ suit: 'H', rank: 1 });
   window.Sound && window.Sound.setEnabled(profile.settings.sound);
   window.Tutorial && Tutorial.init({ profile: () => profile, save: () => Store.save(profile) });
+  Store.askPersistent();
   applyCosmetics(); show('menu');
   window.__solisolve = { get session() { return session; }, get profile() { return profile; } }; // for testing in the console
 })();

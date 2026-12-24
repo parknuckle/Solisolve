@@ -54,6 +54,8 @@ Tools: `node tools/measure.js` (deal-quality report), `node tools/rulescheck.js`
 Add one line to `js/levels.js` with a new, never-reused `id`. Phrases are CAPITAL letters and single spaces. Run `node tests/engine.test.js`: it validates the whole library.
 
 ## Saves
+Safer saving: each save also writes a backup copy; if the main save can't be read, the backup is loaded and the unreadable data is kept aside, never overwritten. The game asks the browser to keep its data permanently.
+Backup codes (Settings > Backup code): progress as a `SOLI1-…` code that can be texted and pasted on any device. Restoring only ever adds progress.
 Save format v3. Older saves upgrade automatically: scores made before Draw 3 existed are filed as Draw 1, and v1 data is kept as `legacyV1`.
 
 ## Open decisions for the owner

@@ -173,10 +173,10 @@ t('[brief 9] the original five levels are unchanged and playable, in order', () 
   orig.forEach(([id, cat, ph], i) => { const lv = C.levels[i]; assert.deepStrictEqual([lv.id, lv.category, lv.phrase, lv.n], [id, cat, ph, i + 1]); });
   assert.strictEqual(C.levels[0].par, 3); assert.strictEqual(C.levels[1].par, 4);
 });
-t('library: 45 valid levels with unique ids, none skipped', () => {
+t('library: every level valid with a unique id, none skipped', () => {
   const warns = []; const built = LV.build(LV.DATA, P, w => warns.push(w));
-  assert.strictEqual(built.length, 45); assert.deepStrictEqual(warns, []);
-  assert.strictEqual(new Set(built.map(l => l.id)).size, 45);
+  assert.ok(built.length >= 60); assert.strictEqual(built.length, LV.DATA.length); assert.deepStrictEqual(warns, []);
+  assert.strictEqual(new Set(built.map(l => l.id)).size, built.length);
   assert.strictEqual(C.difficultyFor(40), 'hard'); assert.ok([31, 39, 41, 45].every(n => C.difficultyFor(n) === 'medium'));
   assert.strictEqual(built[29].phrase, 'BIRTHDAY WISHES');
   assert.deepStrictEqual(built.slice(5, 15).map(l => l.phrase), ['HOT COCOA', 'SLEEPY KITTEN', 'MOVIE NIGHT', 'HOME RUN', 'CITY LIGHTS', 'PICNIC BASKET', 'SHOOTING STAR', 'ROCK AND ROLL', 'PACK YOUR BAGS', 'FIREWORKS SHOW']);
@@ -261,5 +261,30 @@ t('saved Draw 1 game from before the change gets unlimited passes', () => {
 t('level validator accepts a difficulty override and rejects a bad one', () => {
   assert.deepStrictEqual(LV.validateLevel({ id: 'Z1', category: 'T', phrase: 'TEST ME', difficulty: 'hard' }, new Set(), P), []);
   assert.strictEqual(LV.validateLevel({ id: 'Z2', category: 'T', phrase: 'TEST ME', difficulty: 'brutal' }, new Set(), P).length, 1);
+});
+t('backup code round-trips progress and only ever adds', () => {
+  localStorage.removeItem('solisolve.profile.v1'); localStorage.removeItem('solisolve.profile.v1.backup');
+  const a = Store.load(); a.coins = 2750; a.unlocked = 15; a.byMode.draw1.levels.L003 = { bestScore: 2100, stars: 3, fastestSeconds: 410, fewestRounds: 2, completions: 1 };
+  a.byMode.draw1.records.highestScore = 2100; a.owned.tables.push('royal');
+  const code = Store.exportCode(a);
+  assert.ok(code.startsWith('SOLI1-'));
+  const b = Store.defaults(); Store.applyCode(b, code);
+  assert.strictEqual(b.unlocked, 15); assert.strictEqual(b.coins, 2750); assert.deepStrictEqual(b.byMode.draw1.levels.L003, a.byMode.draw1.levels.L003);
+  assert.ok(b.owned.tables.includes('royal')); assert.strictEqual(b.tutorial.done, true);
+  const c = Store.defaults(); c.unlocked = 20; c.coins = 9000; c.byMode.draw1.levels.L003 = { bestScore: 3000, stars: 2, fastestSeconds: 300, fewestRounds: 3, completions: 4 };
+  Store.applyCode(c, code);
+  assert.strictEqual(c.unlocked, 20); assert.strictEqual(c.coins, 9000);
+  assert.deepStrictEqual(c.byMode.draw1.levels.L003, { bestScore: 3000, stars: 3, fastestSeconds: 300, fewestRounds: 2, completions: 4 });
+  assert.throws(() => Store.applyCode(Store.defaults(), code.slice(0, -5)), /incomplete|mistyped|read/);
+  assert.throws(() => Store.applyCode(Store.defaults(), 'hello'), /SOLI1-/);
+  assert.doesNotThrow(() => Store.applyCode(Store.defaults(), ' ' + code.slice(0, 20) + '\n' + code.slice(20) + ' '), 'spaces and line breaks from texting are ignored');
+});
+t('safer saving: a broken main save falls back to the backup and is kept aside', () => {
+  localStorage._d = {};
+  const p = Store.load(); p.unlocked = 12; p.coins = 1234; Store.save(p);
+  localStorage.setItem('solisolve.profile.v1', '{"oops": broken');
+  const q = Store.load();
+  assert.strictEqual(q.unlocked, 12); assert.strictEqual(q.coins, 1234);
+  assert.ok(Object.keys(localStorage._d).some(k => k.startsWith('solisolve.profile.v1.unreadable.')));
 });
 console.log(`\n${n} tests passed`);

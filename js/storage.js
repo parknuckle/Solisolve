@@ -61,15 +61,78 @@
   function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable: play continues in memory */ } }
   function safeDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
 
+  /* Safer saving: every save also refreshes a backup copy. If the main save ever fails to load,
+     the backup is used, and the unreadable data is set aside (never overwritten) so it can be recovered. */
+  const BACKUP_KEY = KEY + '.backup';
+  function tryLoad(raw) { if (!raw) return null; const p = JSON.parse(raw); if (!p || typeof p !== 'object') throw new Error('bad save'); return migrate(p); }
   function load() {
-    const d = defaults();
-    try {
-      const p = JSON.parse(safeGet(KEY) || 'null');
-      if (!p) return d;
-      return migrate(p);
-    } catch (e) { return d; }
+    const raw = safeGet(KEY);
+    try { const p = tryLoad(raw); if (p) return p; } catch (e) { safeSet(KEY + '.unreadable.' + Date.now(), raw); }
+    try { const b = tryLoad(safeGet(BACKUP_KEY)); if (b) return b; } catch (e) {}
+    return defaults();
   }
-  const save = profile => safeSet(KEY, JSON.stringify(profile));
+  function save(profile) {
+    const json = JSON.stringify(profile);
+    safeSet(KEY, json);
+    safeSet(BACKUP_KEY, json);
+  }
+  /** Ask the browser to keep this site's data even when the device is low on space (granted for installed or often-used sites). */
+  function askPersistent() { try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch (e) {} }
+
+  /* ---------- Backup codes: progress as text that can be copied, texted to someone, and pasted back ---------- */
+  const CODE_PREFIX = 'SOLI1-';
+  function b64(str) {
+    if (typeof Buffer !== 'undefined') return Buffer.from(str, 'utf8').toString('base64');
+    return btoa(String.fromCharCode(...new TextEncoder().encode(str)));
+  }
+  function unb64(s) {
+    if (typeof Buffer !== 'undefined') return Buffer.from(s, 'base64').toString('utf8');
+    return new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0)));
+  }
+  function check(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return (h % 46656).toString(36).toUpperCase().padStart(3, '0'); }
+  const recIn = r => [r.bestScore || 0, r.stars || 0, Number.isFinite(r.fastestSeconds) ? r.fastestSeconds : null, Number.isFinite(r.fewestRounds) ? r.fewestRounds : null, r.completions || 0];
+  const recOut = a => ({ bestScore: a[0], stars: a[1], fastestSeconds: a[2] == null ? Infinity : a[2], fewestRounds: a[3] == null ? Infinity : a[3], completions: a[4] });
+  const modeRecIn = r => [r.highestScore, r.fastestSolve, r.fewestRounds, r.longestFastWinStreak, r.levelsCompleted];
+
+  function exportCode(p) {
+    const lv = m => Object.fromEntries(Object.entries(p.byMode[m].levels).map(([k, r]) => [k, recIn(r)]));
+    const payload = JSON.stringify({ c: p.coins, u: p.unlocked, t: p.records.totalCoinsEarned || 0, d1: lv('draw1'), d3: lv('draw3'),
+      r1: modeRecIn(p.byMode.draw1.records), r3: modeRecIn(p.byMode.draw3.records), o: p.owned, k: p.tutorial && p.tutorial.done ? 1 : 0 });
+    const body = b64(payload).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return CODE_PREFIX + body + '.' + check(body);
+  }
+  /** Returns the progress stored in a code, or throws an Error with a friendly message. */
+  function readCode(code) {
+    const s = String(code || '').replace(/\s+/g, '');
+    if (!s.startsWith(CODE_PREFIX)) throw new Error("That doesn't look like a SoliSolve backup code. It should start with SOLI1-");
+    const [body, sum] = s.slice(CODE_PREFIX.length).split('.');
+    if (!body || !sum || check(body) !== sum.toUpperCase()) throw new Error('This code seems incomplete or mistyped. Try copying the whole code again.');
+    let d; try { d = JSON.parse(unb64(body.replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { throw new Error("This code couldn't be read. Try copying it again."); }
+    if (typeof d !== 'object' || !(d.u >= 1)) throw new Error("This code couldn't be read. Try copying it again.");
+    return d;
+  }
+  /** Merge a code into a profile. Only ever ADDS progress: best scores, more unlocked levels, more coins, more items. */
+  function applyCode(p, code) {
+    const d = readCode(code);
+    p.unlocked = Math.max(p.unlocked || 1, d.u | 0);
+    p.coins = Math.max(p.coins || 0, d.c | 0);
+    p.records.totalCoinsEarned = Math.max(p.records.totalCoinsEarned || 0, d.t | 0);
+    const minN = (a, b) => (a == null ? b : b == null ? a : Math.min(a, b));
+    for (const [m, key, rk] of [['draw1', 'd1', 'r1'], ['draw3', 'd3', 'r3']]) {
+      const mine = p.byMode[m].levels;
+      Object.entries(d[key] || {}).forEach(([id, a]) => {
+        const o = recOut(a), x = mine[id];
+        mine[id] = !x ? o : { bestScore: Math.max(x.bestScore, o.bestScore), stars: Math.max(x.stars, o.stars), fastestSeconds: Math.min(x.fastestSeconds, o.fastestSeconds),
+          fewestRounds: Math.min(x.fewestRounds, o.fewestRounds), completions: Math.max(x.completions, o.completions) };
+      });
+      const r = p.byMode[m].records, c = d[rk] || [];
+      r.highestScore = Math.max(r.highestScore || 0, c[0] || 0); r.fastestSolve = minN(r.fastestSolve, c[1]); r.fewestRounds = minN(r.fewestRounds, c[2]);
+      r.longestFastWinStreak = Math.max(r.longestFastWinStreak || 0, c[3] || 0); r.levelsCompleted = Object.keys(mine).length;
+    }
+    if (d.o) for (const t of ['tables', 'backs']) p.owned[t] = Array.from(new Set([...(p.owned[t] || []), ...((d.o[t]) || [])]));
+    if (d.k || d.u > 1) p.tutorial = { done: true, stage: 'done' };
+    return { unlocked: p.unlocked };
+  }
 
   function loadSession() { try { return JSON.parse(safeGet(SESSION_KEY) || 'null'); } catch (e) { return null; } }
   function saveSession(s) {
@@ -85,8 +148,8 @@
     return s;
   }
 
-  function reset() { safeDel(KEY); safeDel(SESSION_KEY); }
+  function reset() { safeDel(KEY); safeDel(BACKUP_KEY); safeDel(SESSION_KEY); }
 
-  root.Store = { load, save, loadSession: () => reviveSession(loadSession()), saveSession, reset, defaults, migrate };
+  root.Store = { load, save, loadSession: () => reviveSession(loadSession()), saveSession, reset, defaults, migrate, exportCode, readCode, applyCode, askPersistent };
   if (typeof module !== 'undefined') module.exports = root.Store;
 })(typeof window !== 'undefined' ? window : globalThis);

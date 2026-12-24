@@ -25,6 +25,10 @@
 
     freeHintsPerDeal: 1,
 
+    // Level links: adding #level15 to the game's address unlocks levels 1-15 and starts level 15
+    // (only ever adds progress). Handy for helping family and testers; set false to turn off.
+    levelLinks: true,
+
     // Level 1 beginner protection: the first N reward fans of each Level 1 game hold only correct letters.
     beginnerProtection: { levelIds: ['L001'], rewards: 1 },
 

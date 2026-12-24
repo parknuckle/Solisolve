@@ -997,5 +997,22 @@
   window.Tutorial && Tutorial.init({ profile: () => profile, save: () => Store.save(profile) });
   Store.askPersistent();
   applyCosmetics(); show('menu');
+
+  /* Level links: ...#level15 unlocks through level 15 and starts it. Only ever adds progress. */
+  function handleLevelLink() {
+    const m = C.levelLinks && location.hash.match(/^#level(\d{1,4})$/i);
+    if (!m) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}   // so a refresh doesn't repeat it
+    const n = Math.max(1, Math.min(+m[1], C.levels.length)), had = profile.unlocked >= n;
+    profile.unlocked = Math.max(profile.unlocked, n);
+    if (n > 1) profile.tutorial = { done: true, stage: 'done' };
+    Store.save(profile);
+    if (session && session.level === n) { show('game'); return; }
+    if (session) { show('levels'); toast(had ? `Tap level ${n} to start it.` : `Levels 1–${n} unlocked! Tap level ${n} to start it.`, 3500); return; }
+    toast(had ? `Starting level ${n}` : `Levels 1–${n} unlocked!`, 3000);
+    startLevel(n);
+  }
+  handleLevelLink();
+  window.addEventListener('hashchange', handleLevelLink);
   window.__solisolve = { get session() { return session; }, get profile() { return profile; } }; // for testing in the console
 })();

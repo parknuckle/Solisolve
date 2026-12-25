@@ -996,6 +996,8 @@
   window.Sound && window.Sound.setEnabled(profile.settings.sound);
   window.Tutorial && Tutorial.init({ profile: () => profile, save: () => Store.save(profile) });
   Store.askPersistent();
+  // Installable app + offline play (GitHub Pages / any https host). Ignored where service workers aren't allowed.
+  try { if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
   applyCosmetics(); show('menu');
 
   /* Level links: ...#level15 unlocks through level 15 and starts it. Only ever adds progress. */
